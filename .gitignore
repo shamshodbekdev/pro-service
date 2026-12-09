@@ -1,0 +1,44 @@
+# --- secrets: never commit ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# --- python ---
+__pycache__/
+*.py[cod]
+.venv/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+*.egg-info/
+dist/
+build/
+
+# --- node / webapp ---
+node_modules/
+webapp/dist/
+webapp/coverage/
+*.tsbuildinfo
+.vite/
+npm-debug.log*
+
+# --- runtime / editors / os ---
+*.log
+backups/
+media/
+*.sql
+*.dump
+.idea/
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db
+*.swp
+.claude/
