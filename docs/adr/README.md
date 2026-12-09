@@ -1,0 +1,15 @@
+# Architecture Decision Records
+
+We record significant decisions as short ADRs ([Michael Nygard's format](https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions)).
+Each ADR is immutable once accepted; a change of mind is a new ADR that supersedes the old one.
+
+| # | Title | Status |
+|---|---|---|
+| [0001](0001-record-architecture-decisions.md) | Record architecture decisions | Accepted |
+| [0002](0002-native-systemd-and-openlitespeed.md) | Native systemd services behind OpenLiteSpeed, no Docker | Accepted |
+| [0003](0003-money-and-order-ids.md) | Money as integer tiyin, public order ids `BOT-<n>` | Accepted |
+| [0004](0004-custom-emoji-fallback.md) | Custom (premium) emoji with automatic fallback | Accepted |
+| [0005](0005-separate-worker-process.md) | Background jobs in a separate worker process | Accepted |
+| [0006](0006-reuse-postgres-13-dedicated-redis.md) | Reuse PostgreSQL 13, dedicated Redis instance | Accepted |
+| [0007](0007-json-i18n-catalogs.md) | JSON i18n catalogs | Accepted |
+| [0008](0008-tests-in-isolated-schema.md) | Integration tests in an isolated PostgreSQL schema | Accepted |
