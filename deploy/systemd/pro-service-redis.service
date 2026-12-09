@@ -1,0 +1,28 @@
+[Unit]
+Description=Pro Service - dedicated Redis (127.0.0.1:6382)
+After=network.target
+
+[Service]
+Type=notify
+User=pro-service
+Group=pro-service
+ExecStart=/usr/bin/redis-server /opt/pro-service/deploy/redis/pro-service-redis.conf
+ExecStop=/bin/kill -s TERM $MAINPID
+Restart=on-failure
+RestartSec=3
+LimitNOFILE=10240
+TimeoutStartSec=30
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+ReadWritePaths=/var/lib/pro-service/redis
+
+[Install]
+WantedBy=multi-user.target
