@@ -1,0 +1,223 @@
+{
+  "lang": {
+    "prompt": "🌐 Tilni tanlang · Выберите язык · Choose language",
+    "changed": "✅ Язык изменён: Русский"
+  },
+  "channels": {
+    "text": "{icon} <b>Чтобы пользоваться ботом, подпишитесь на наш канал</b>\n\nПосле подписки нажмите «✅ Я подписался».",
+    "join": "Подписаться: {title}",
+    "check": "✅ Я подписался",
+    "not_joined": "Вы ещё не подписались на все каналы 🙏"
+  },
+  "reg": {
+    "ask_name": "{icon} <b>Добро пожаловать!</b>\n\nДля регистрации напишите ваше <b>имя</b>:",
+    "name_invalid": "Пожалуйста, введите имя буквами (2–64 символа).",
+    "ask_phone": "📱 Спасибо, <b>{name}</b>!\n\nТеперь отправьте <b>номер телефона</b> кнопкой ниже:",
+    "share_phone": "📱 Отправить номер",
+    "phone_foreign": "Отправьте только <b>свой</b> номер — нажмите кнопку ниже.",
+    "use_button": "Пожалуйста, воспользуйтесь кнопкой «📱 Отправить номер» ниже.",
+    "done": "🎉 <b>Вы успешно зарегистрировались!</b>"
+  },
+  "menu": {
+    "subscriptions": "Подписки",
+    "history": "История покупок",
+    "profile": "Профиль",
+    "expiry": "Когда закончится подписка?",
+    "reviews": "Отзывы",
+    "contest": "Конкурс",
+    "rating": "Рейтинг",
+    "support": "Связь с админом",
+    "language": "Язык",
+    "webapp": "Открыть магазин",
+    "placeholder": "Выберите раздел",
+    "welcome": "{icon} <b>{brand}</b>\n\n{text}",
+    "home_hint": "🏠 Главное меню"
+  },
+  "common": {
+    "back": "Назад",
+    "home": "Главное меню",
+    "cancel": "Отмена",
+    "prev": "Назад",
+    "next": "Далее",
+    "refresh": "Обновить",
+    "skip": "Пропустить",
+    "processing": "⏳ Выполняется…",
+    "pcs": "{n} шт.",
+    "page": "{page}/{pages}",
+    "date_format": "%d.%m.%Y",
+    "datetime_format": "%d.%m.%Y %H:%M",
+    "time_format": "%H:%M",
+    "currency": "сум",
+    "action_cancelled": "Отменено."
+  },
+  "catalog": {
+    "title": "{icon} <b>Подписки</b>\n\nВыберите категорию 👇",
+    "all": "Все товары",
+    "mine": "Мои подписки",
+    "popular": "Популярное",
+    "search": "Поиск",
+    "search_prompt": "🔎 Поиск: напишите название товара (например, <i>Canva</i> или <i>ChatGPT</i>):",
+    "search_title": "🔎 Результаты по <b>«{query}»</b>: {count}",
+    "search_empty": "🔎 По запросу «{query}» ничего не найдено. Попробуйте другое слово.",
+    "category_title": "{icon} <b>{name}</b> · товаров: {count}\n\nВыберите товар 👇",
+    "all_title": "🗂 <b>Все товары</b> · {count}",
+    "popular_title": "🔥 <b>Популярные товары</b>",
+    "empty": "В этом разделе пока нет товаров."
+  },
+  "product": {
+    "duration": "{icon} Срок: <b>{duration}</b>",
+    "price": "{icon} Цена: <b>{price}</b>",
+    "price_discount": "{icon} Цена: <s>{old}</s> <b>{price}</b> · −{percent}%",
+    "stock": "{icon} Осталось: <b>{n} шт.</b>",
+    "stock_out": "{icon} Временно нет в наличии",
+    "sold": "{icon} Продано: <b>{n} шт.</b>",
+    "rating": "{icon} Рейтинг: <b>{rating}</b> (отзывов: {n})",
+    "buy": "Купить — {price}",
+    "out_of_stock": "Нет в наличии — написать админу",
+    "autorenew_on": "Автопродление: включено",
+    "autorenew_off": "Автопродление: выключено",
+    "autorenew_info": "🔁 С автопродлением мы пришлём напоминание и кнопку продления в один клик до окончания подписки.",
+    "reviews_btn": "Отзывы ({n})",
+    "reviews_btn_empty": "Отзывы"
+  },
+  "order": {
+    "title": "🧾 <b>Заказ {order_id}</b>",
+    "product": "Товар: <b>{name}</b>",
+    "price": "Цена: {price}",
+    "discount": "Скидка ({code}): −{amount}",
+    "total": "<b>Итого: {total}</b>",
+    "autorenew": "🔁 Автопродление включено",
+    "renewal": "🔁 Продление подписки",
+    "choose_method": "Выберите способ оплаты 👇",
+    "valid_for": "{icon} Ссылка действует <b>{minutes} минут</b> (до {until}). После истечения выберите товар заново.",
+    "promo_btn": "Промокод",
+    "promo_remove": "Убрать промокод",
+    "promo_prompt": "🎟 Введите промокод:",
+    "promo_applied": "✅ Промокод применён!",
+    "promo_removed": "Промокод удалён.",
+    "cancel_btn": "Отменить заказ",
+    "cancelled": "❌ Заказ {order_id} отменён.",
+    "expired": "⌛️ Срок заказа {order_id} истёк. Выберите товар заново.",
+    "status_label": "Статус: {status}",
+    "method": "Способ оплаты: {method}",
+    "created_at": "Создан: {date}",
+    "paid_at": "Оплачен: {date}",
+    "show_creds": "Показать данные для входа",
+    "leave_review": "Оставить отзыв",
+    "buy_again": "Купить снова",
+    "status": {
+      "pending": "⏳ Ожидает оплаты",
+      "paid": "💳 Оплачен",
+      "delivered": "✅ Выполнен",
+      "expired": "⌛️ Истёк",
+      "cancelled": "❌ Отменён",
+      "refunded": "↩️ Возврат"
+    },
+    "pay_btn": "Перейти к оплате"
+  },
+  "pay": {
+    "title": "{icon} <b>ТЕСТОВЫЙ РЕЖИМ</b> · {method}\n\nЗаказ: <b>{order_id}</b>\nСумма: <b>{total}</b>\n\nЭто тестовая оплата — реальные деньги не списываются.",
+    "open_page": "Открыть страницу оплаты",
+    "confirm": "Подтвердить оплату (тест)",
+    "cancel": "Отменить оплату",
+    "cancelled": "Оплата отменена. Можно выбрать другой способ.",
+    "success": "✅ <b>Оплата получена!</b>\nЗаказ {order_id} — {total}",
+    "manual": "✅ Оплата получена. Товар скоро выдаст администратор."
+  },
+  "delivery": {
+    "title": "{icon} <b>Заказ {order_id} выполнен!</b>\n<b>{name}</b>",
+    "creds": "🔑 <b>Данные для входа:</b>\n<code>{creds}</code>",
+    "valid_until": "📅 Действует до: <b>{date}</b>",
+    "test_note": "🧪 <i>Тестовый режим: эти данные ненастоящие.</i>",
+    "tip": "Никому не передавайте данные. Вопросы — в «Связь с админом».",
+    "review_btn": "Оставить отзыв",
+    "subs_btn": "Мои подписки"
+  },
+  "history": {
+    "title": "🧾 <b>История покупок</b> · {count}",
+    "empty": "🧾 У вас пока нет покупок.",
+    "filter_all": "Все",
+    "filter_delivered": "Выполнены",
+    "filter_pending": "Ожидают",
+    "filter_cancelled": "Отменены",
+    "find_btn": "Найти заказ по ID",
+    "find_prompt": "🔎 Введите номер заказа (например: <code>BOT-652</code>):"
+  },
+  "profile": {
+    "title": "👤 <b>Профиль</b>",
+    "name": "Имя: <b>{value}</b>",
+    "username": "Username: {value}",
+    "id": "{icon} ID: <code>{value}</code>",
+    "phone": "{icon} Телефон: {value}",
+    "registered": "{icon} Регистрация: {value}",
+    "purchases": "🛍 Покупок: <b>{value}</b>",
+    "spent": "{icon} Всего потрачено: <b>{value}</b>",
+    "active": "📦 Активных подписок: <b>{value}</b>",
+    "points": "⭐ Баллы: <b>{value}</b>",
+    "invited": "{icon} Приглашено друзей: <b>{value}</b>"
+  },
+  "subs": {
+    "title": "⏳ <b>Ваши активные подписки</b>",
+    "empty": "📭 У вас нет активных подписок.\n\nОформите первую прямо сейчас 👇",
+    "buy_btn": "Купить подписку",
+    "item": "{icon} <b>{name}</b>\n   📅 до {date} · осталось <b>{days} дн.</b>\n   {bar}",
+    "autorenew_mark": "🔁 автопродление",
+    "renew_btn": "Продлить: {name}",
+    "autorenew_toggle_on": "Включить автопродление: {name}",
+    "autorenew_toggle_off": "Выключить автопродление: {name}",
+    "autorenew_enabled": "🔁 Автопродление включено",
+    "autorenew_disabled": "Автопродление выключено"
+  },
+  "reviews": {
+    "choose_service": "⭐ <b>Отзывы</b>\n\nВыберите сервис — мнения реальных покупателей 👇",
+    "service_title": "⭐ <b>{service}</b> · {rating} (отзывов: {n})",
+    "service_title_empty": "⭐ <b>{service}</b>",
+    "empty": "Об этом сервисе пока нет отзывов. Оставьте первый!",
+    "item": "{stars} <b>{name}</b> · {product}\n{text}<i>{date}</i>",
+    "channel_btn": "Канал с отзывами",
+    "write_btn": "Написать отзыв",
+    "pick_order": "✍️ О какой покупке оставите отзыв?",
+    "no_orders": "Чтобы оставить отзыв, сначала совершите покупку — отзывы принимаются только от реальных покупателей.",
+    "rate_prompt": "⭐ <b>{name}</b>\n\nОцените сервис:",
+    "text_prompt": "{stars}\n\nТеперь напишите отзыв (или «Пропустить»):",
+    "thanks": "🙏 Спасибо! Отзыв появится после модерации."
+  },
+  "contest": {
+    "title": "🏆 <b>{title}</b>",
+    "title_default": "🏆 <b>Приглашайте друзей</b>",
+    "period": "{icon} {start} — {end}",
+    "prizes": "🎁 <b>Призы:</b>",
+    "prize_line": "{medal} {title}",
+    "link": "{icon} Ваша ссылка:\n<code>{link}</code>",
+    "points": "⭐ Ваши баллы: <b>{points}</b>",
+    "invited": "{icon} Приглашено друзей: <b>{n}</b>",
+    "rules": "📌 <b>Правила:</b>\n• друг зарегистрировался — <b>+{reg} балл</b>\n• друг совершил покупку — <b>+{buy} баллов</b>\n• приглашать самого себя нельзя",
+    "top": "🏅 <b>Топ-10</b>",
+    "top_line": "{medal} {name} — <b>{points}</b>",
+    "top_empty": "Пока никто не набрал баллов. Будьте первым!",
+    "share_btn": "Поделиться с друзьями",
+    "share_text": "{brand} — магазин премиум-подписок. Присоединяйся 👇",
+    "your_place": "📍 Ваше место: <b>#{place}</b> · {points} баллов",
+    "not_ranked": "📍 Вас пока нет в рейтинге — пригласите друзей!"
+  },
+  "rating": {
+    "title": "📊 <b>Рейтинг</b>"
+  },
+  "support": {
+    "prompt": "💬 <b>Связь с админом</b>\n\n{text}\n\nНапишите сообщение сюда (текст или фото):",
+    "fallback": "Или напишите напрямую: {username}",
+    "sent": "✅ Сообщение отправлено (обращение #{ticket}). Ответ придёт в этот чат.",
+    "reply_title": "💬 <b>Ответ администратора</b> (обращение #{ticket}):\n\n{text}",
+    "reply_btn": "Ответить",
+    "closed": "✅ Обращение #{ticket} закрыто. Появятся вопросы — пишите!",
+    "unsupported": "Пожалуйста, отправьте текст или фото."
+  },
+  "referral": {
+    "registered": "🎉 Ваш друг <b>{name}</b> зарегистрировался: <b>+{points} балл</b>!",
+    "purchase": "💰 Ваш друг <b>{name}</b> совершил покупку: <b>+{points} баллов</b>!"
+  },
+  "renew": {
+    "reminder": "⏰ Подписка <b>{name}</b> закончится через <b>{days} дн.</b> ({date}).\n\nПродлите в один клик 👇",
+    "btn": "Продлить — {price}"
+  }
+}

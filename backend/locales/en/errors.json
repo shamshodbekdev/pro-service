@@ -22,6 +22,9 @@
     "review_exists": "You have already reviewed this order.",
     "review_not_allowed": "You can only review a delivered order.",
     "payment_method_disabled": "This payment method is not available right now.",
-    "maintenance": "Maintenance in progress. Please try again later."
+    "maintenance": "Maintenance in progress. Please try again later.",
+    "name_invalid": "Please enter your name using letters (2–64 characters).",
+    "phone_invalid": "Invalid phone number.",
+    "payment_amount_mismatch": "The payment amount doesn't match the order."
   }
 }

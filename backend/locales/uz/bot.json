@@ -1,0 +1,223 @@
+{
+  "lang": {
+    "prompt": "🌐 Tilni tanlang · Выберите язык · Choose language",
+    "changed": "✅ Til o'zgartirildi: O'zbekcha"
+  },
+  "channels": {
+    "text": "{icon} <b>Botdan foydalanish uchun kanalimizga obuna bo'ling</b>\n\nObuna bo'lgach, «✅ Obuna bo'ldim» tugmasini bosing.",
+    "join": "Obuna bo'lish: {title}",
+    "check": "✅ Obuna bo'ldim",
+    "not_joined": "Siz hali barcha kanallarga obuna bo'lmagansiz 🙏"
+  },
+  "reg": {
+    "ask_name": "{icon} <b>Xush kelibsiz!</b>\n\nRo'yxatdan o'tish uchun <b>ismingizni</b> yozing:",
+    "name_invalid": "Iltimos, ismingizni harflar bilan kiriting (2–64 belgi).",
+    "ask_phone": "📱 Rahmat, <b>{name}</b>!\n\nEndi pastdagi tugma orqali <b>telefon raqamingizni</b> yuboring:",
+    "share_phone": "📱 Raqamni yuborish",
+    "phone_foreign": "Faqat <b>o'zingizning</b> raqamingizni yuboring — pastdagi tugmani bosing.",
+    "use_button": "Iltimos, pastdagi «📱 Raqamni yuborish» tugmasidan foydalaning.",
+    "done": "🎉 <b>Ro'yxatdan muvaffaqiyatli o'tdingiz!</b>"
+  },
+  "menu": {
+    "subscriptions": "Obunalar",
+    "history": "Xaridlar tarixi",
+    "profile": "Profil",
+    "expiry": "Obunam qachon tugaydi?",
+    "reviews": "Sharhlar",
+    "contest": "Konkurs",
+    "rating": "Reyting",
+    "support": "Admin bilan aloqa",
+    "language": "Til",
+    "webapp": "Do'konni ochish",
+    "placeholder": "Bo'limni tanlang",
+    "welcome": "{icon} <b>{brand}</b>\n\n{text}",
+    "home_hint": "🏠 Asosiy menyu"
+  },
+  "common": {
+    "back": "Orqaga",
+    "home": "Bosh menyu",
+    "cancel": "Bekor qilish",
+    "prev": "Oldingi",
+    "next": "Keyingi",
+    "refresh": "Yangilash",
+    "skip": "O'tkazib yuborish",
+    "processing": "⏳ Bajarilmoqda…",
+    "pcs": "{n} ta",
+    "page": "{page}/{pages}",
+    "date_format": "%d.%m.%Y",
+    "datetime_format": "%d.%m.%Y %H:%M",
+    "time_format": "%H:%M",
+    "currency": "so'm",
+    "action_cancelled": "Bekor qilindi."
+  },
+  "catalog": {
+    "title": "{icon} <b>Obunalar</b>\n\nKategoriyani tanlang 👇",
+    "all": "Barcha mahsulotlar",
+    "mine": "Mening obunalarim",
+    "popular": "Ommabop",
+    "search": "Qidirish",
+    "search_prompt": "🔎 Qidiruv: mahsulot nomini yozing (masalan, <i>Canva</i> yoki <i>ChatGPT</i>):",
+    "search_title": "🔎 <b>«{query}»</b> bo'yicha natijalar: {count} ta",
+    "search_empty": "🔎 «{query}» bo'yicha hech narsa topilmadi. Boshqa so'z bilan urinib ko'ring.",
+    "category_title": "{icon} <b>{name}</b> · {count} ta mahsulot\n\nMahsulotni tanlang 👇",
+    "all_title": "🗂 <b>Barcha mahsulotlar</b> · {count} ta",
+    "popular_title": "🔥 <b>Ommabop mahsulotlar</b>",
+    "empty": "Bu bo'limda hozircha mahsulot yo'q."
+  },
+  "product": {
+    "duration": "{icon} Muddat: <b>{duration}</b>",
+    "price": "{icon} Narx: <b>{price}</b>",
+    "price_discount": "{icon} Narx: <s>{old}</s> <b>{price}</b> · −{percent}%",
+    "stock": "{icon} Qoldi: <b>{n} ta</b>",
+    "stock_out": "{icon} Hozircha tugagan",
+    "sold": "{icon} Sotildi: <b>{n} ta</b>",
+    "rating": "{icon} Reyting: <b>{rating}</b> ({n} ta sharh)",
+    "buy": "Sotib olish — {price}",
+    "out_of_stock": "Tugagan — admin bilan bog'lanish",
+    "autorenew_on": "Avto-yangilash: yoqilgan",
+    "autorenew_off": "Avto-yangilash: o'chiq",
+    "autorenew_info": "🔁 Avto-yangilash yoqilsa, obuna tugashidan oldin eslatma va bir bosishda uzaytirish tugmasini yuboramiz.",
+    "reviews_btn": "Sharhlar ({n})",
+    "reviews_btn_empty": "Sharhlar"
+  },
+  "order": {
+    "title": "🧾 <b>Buyurtma {order_id}</b>",
+    "product": "Mahsulot: <b>{name}</b>",
+    "price": "Narx: {price}",
+    "discount": "Chegirma ({code}): −{amount}",
+    "total": "<b>Jami: {total}</b>",
+    "autorenew": "🔁 Avto-yangilash yoqilgan",
+    "renewal": "🔁 Obunani uzaytirish",
+    "choose_method": "To'lov usulini tanlang 👇",
+    "valid_for": "{icon} Havola <b>{minutes} daqiqa</b> amal qiladi ({until} gacha). Muddat tugagach, mahsulotni qaytadan tanlang.",
+    "promo_btn": "Promokod",
+    "promo_remove": "Promokodni olib tashlash",
+    "promo_prompt": "🎟 Promokodni yozing:",
+    "promo_applied": "✅ Promokod qo'llandi!",
+    "promo_removed": "Promokod olib tashlandi.",
+    "cancel_btn": "Buyurtmani bekor qilish",
+    "cancelled": "❌ Buyurtma {order_id} bekor qilindi.",
+    "expired": "⌛️ Buyurtma {order_id} muddati tugadi. Mahsulotni qaytadan tanlang.",
+    "status_label": "Holat: {status}",
+    "method": "To'lov usuli: {method}",
+    "created_at": "Yaratilgan: {date}",
+    "paid_at": "To'langan: {date}",
+    "show_creds": "Kirish ma'lumotlarini ko'rsatish",
+    "leave_review": "Sharh qoldirish",
+    "buy_again": "Yana sotib olish",
+    "status": {
+      "pending": "⏳ To'lov kutilmoqda",
+      "paid": "💳 To'langan",
+      "delivered": "✅ Yetkazilgan",
+      "expired": "⌛️ Muddati tugagan",
+      "cancelled": "❌ Bekor qilingan",
+      "refunded": "↩️ Qaytarilgan"
+    },
+    "pay_btn": "To'lovga o'tish"
+  },
+  "pay": {
+    "title": "{icon} <b>TEST REJIMI</b> · {method}\n\nBuyurtma: <b>{order_id}</b>\nSumma: <b>{total}</b>\n\nBu sinov to'lovi — haqiqiy pul yechilmaydi.",
+    "open_page": "To'lov sahifasini ochish",
+    "confirm": "To'lovni tasdiqlash (test)",
+    "cancel": "To'lovni bekor qilish",
+    "cancelled": "To'lov bekor qilindi. Boshqa usulni tanlashingiz mumkin.",
+    "success": "✅ <b>To'lov qabul qilindi!</b>\nBuyurtma {order_id} — {total}",
+    "manual": "✅ To'lov qabul qilindi. Mahsulot tez orada administrator tomonidan yetkaziladi."
+  },
+  "delivery": {
+    "title": "{icon} <b>Buyurtma {order_id} yetkazildi!</b>\n<b>{name}</b>",
+    "creds": "🔑 <b>Kirish ma'lumotlari:</b>\n<code>{creds}</code>",
+    "valid_until": "📅 Amal qiladi: <b>{date}</b> gacha",
+    "test_note": "🧪 <i>Test rejimi: bu ma'lumotlar haqiqiy emas.</i>",
+    "tip": "Ma'lumotlarni hech kimga bermang. Savollar bo'lsa — «Admin bilan aloqa».",
+    "review_btn": "Sharh qoldirish",
+    "subs_btn": "Obunalarim"
+  },
+  "history": {
+    "title": "🧾 <b>Xaridlar tarixi</b> · {count} ta",
+    "empty": "🧾 Sizda hali xaridlar yo'q.",
+    "filter_all": "Hammasi",
+    "filter_delivered": "Yetkazilgan",
+    "filter_pending": "Kutilmoqda",
+    "filter_cancelled": "Bekor",
+    "find_btn": "Buyurtmani ID bo'yicha topish",
+    "find_prompt": "🔎 Buyurtma raqamini yozing (masalan: <code>BOT-652</code>):"
+  },
+  "profile": {
+    "title": "👤 <b>Profil</b>",
+    "name": "Ism: <b>{value}</b>",
+    "username": "Username: {value}",
+    "id": "{icon} ID: <code>{value}</code>",
+    "phone": "{icon} Telefon: {value}",
+    "registered": "{icon} Ro'yxatdan o'tgan: {value}",
+    "purchases": "🛍 Xaridlar: <b>{value} ta</b>",
+    "spent": "{icon} Jami sarflangan: <b>{value}</b>",
+    "active": "📦 Faol obunalar: <b>{value} ta</b>",
+    "points": "⭐ Ballar: <b>{value}</b>",
+    "invited": "{icon} Taklif qilinganlar: <b>{value} ta</b>"
+  },
+  "subs": {
+    "title": "⏳ <b>Faol obunalaringiz</b>",
+    "empty": "📭 Sizda faol obunalar yo'q.\n\nBirinchi obunangizni hoziroq xarid qiling 👇",
+    "buy_btn": "Obuna sotib olish",
+    "item": "{icon} <b>{name}</b>\n   📅 {date} gacha · <b>{days} kun</b> qoldi\n   {bar}",
+    "autorenew_mark": "🔁 avto-yangilash",
+    "renew_btn": "Uzaytirish: {name}",
+    "autorenew_toggle_on": "Avto-yangilashni yoqish: {name}",
+    "autorenew_toggle_off": "Avto-yangilashni o'chirish: {name}",
+    "autorenew_enabled": "🔁 Avto-yangilash yoqildi",
+    "autorenew_disabled": "Avto-yangilash o'chirildi"
+  },
+  "reviews": {
+    "choose_service": "⭐ <b>Sharhlar</b>\n\nXizmatni tanlang — haqiqiy xaridorlarning fikrlari 👇",
+    "service_title": "⭐ <b>{service}</b> · {rating} ({n} ta sharh)",
+    "service_title_empty": "⭐ <b>{service}</b>",
+    "empty": "Bu xizmat haqida hozircha sharh yo'q. Birinchi bo'lib sharh qoldiring!",
+    "item": "{stars} <b>{name}</b> · {product}\n{text}<i>{date}</i>",
+    "channel_btn": "Sharhlar kanali",
+    "write_btn": "Sharh yozish",
+    "pick_order": "✍️ Qaysi xarid haqida sharh qoldirasiz?",
+    "no_orders": "Sharh qoldirish uchun avval xarid qiling — sharhlar faqat haqiqiy xaridorlardan qabul qilinadi.",
+    "rate_prompt": "⭐ <b>{name}</b>\n\nXizmatni baholang:",
+    "text_prompt": "{stars}\n\nEndi fikringizni yozing (yoki «O'tkazib yuborish»):",
+    "thanks": "🙏 Rahmat! Sharhingiz moderatsiyadan so'ng chop etiladi."
+  },
+  "contest": {
+    "title": "🏆 <b>{title}</b>",
+    "title_default": "🏆 <b>Do'stlarni taklif qiling</b>",
+    "period": "{icon} {start} — {end}",
+    "prizes": "🎁 <b>Sovrinlar:</b>",
+    "prize_line": "{medal} {title}",
+    "link": "{icon} Sizning havolangiz:\n<code>{link}</code>",
+    "points": "⭐ Ballaringiz: <b>{points}</b>",
+    "invited": "{icon} Taklif qilgan do'stlaringiz: <b>{n} ta</b>",
+    "rules": "📌 <b>Qoidalar:</b>\n• do'stingiz ro'yxatdan o'tsa — <b>+{reg} ball</b>\n• do'stingiz xarid qilsa — <b>+{buy} ball</b>\n• o'zingizni taklif qilish hisoblanmaydi",
+    "top": "🏅 <b>Top-10</b>",
+    "top_line": "{medal} {name} — <b>{points}</b>",
+    "top_empty": "Hozircha hech kim ball to'plamagan. Birinchi bo'ling!",
+    "share_btn": "Do'stlarga ulashish",
+    "share_text": "{brand} — premium obunalar do'koni. Qo'shiling 👇",
+    "your_place": "📍 Sizning o'rningiz: <b>#{place}</b> · {points} ball",
+    "not_ranked": "📍 Siz hali reytingda yo'qsiz — do'stlaringizni taklif qiling!"
+  },
+  "rating": {
+    "title": "📊 <b>Reyting</b>"
+  },
+  "support": {
+    "prompt": "💬 <b>Admin bilan aloqa</b>\n\n{text}\n\nXabaringizni shu yerga yozing (matn yoki rasm):",
+    "fallback": "Yoki to'g'ridan-to'g'ri yozing: {username}",
+    "sent": "✅ Xabaringiz yuborildi (murojaat #{ticket}). Javobni shu chatda olasiz.",
+    "reply_title": "💬 <b>Administrator javobi</b> (murojaat #{ticket}):\n\n{text}",
+    "reply_btn": "Javob yozish",
+    "closed": "✅ Murojaat #{ticket} yopildi. Yana savol bo'lsa — yozing!",
+    "unsupported": "Iltimos, matn yoki rasm yuboring."
+  },
+  "referral": {
+    "registered": "🎉 Do'stingiz <b>{name}</b> ro'yxatdan o'tdi: <b>+{points} ball</b>!",
+    "purchase": "💰 Do'stingiz <b>{name}</b> xarid qildi: <b>+{points} ball</b>!"
+  },
+  "renew": {
+    "reminder": "⏰ <b>{name}</b> obunangiz <b>{days} kundan</b> so'ng tugaydi ({date}).\n\nBir bosishda uzaytiring 👇",
+    "btn": "Uzaytirish — {price}"
+  }
+}

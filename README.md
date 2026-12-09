@@ -191,7 +191,7 @@ backups and **how to switch to the client's bot token** (edit `.env` and restart
 ## Roadmap
 
 - [x] **Phase 1:** foundation (tooling, CI, schema, i18n, seed)
-- [ ] **Phase 2:** bot user flows with demo payment and delivery
+- [x] **Phase 2:** bot user flows with demo payment and delivery
 - [ ] **Phase 3:** API and user Mini App
 - [ ] **Phase 4:** admin Mini App, admin bot features, notifications, broadcasts
 - [ ] **Phase 5:** jobs, hardening, test coverage, docs, deploy scripts

@@ -1,0 +1,19 @@
+{
+  "admin": {
+    "order_new": "🛒 <b>Новая покупка</b> · {order_id}\n{product}\n💵 {total} · {method}\n👤 {user}\n📦 Осталось: {stock}",
+    "low_stock": "⚠️ <b>Заканчивается товар</b>: {product} — {n} шт.",
+    "manual_delivery": "❗️ <b>Нужна ручная выдача</b>: {order_id} ({product}) — нет в наличии.",
+    "ticket_new": "💬 <b>Новое обращение #{ticket}</b>\n👤 {user}\n\n{text}",
+    "ticket_reply_btn": "Ответить",
+    "ticket_close_btn": "Закрыть",
+    "ticket_reply_prompt": "✍️ Напишите ответ на обращение #{ticket} (текст или фото):",
+    "ticket_replied": "✅ Ответ отправлен (#{ticket}).",
+    "ticket_closed": "✅ Обращение #{ticket} закрыто.",
+    "user_blocked_bot": "Пользователь заблокировал бота — сообщение не доставлено.",
+    "review_new": "⭐ <b>Новый отзыв</b> ({rating}/5) · {product}\n👤 {user}\n\n{text}",
+    "review_approve": "Одобрить",
+    "review_reject": "Отклонить",
+    "review_done": "Статус отзыва: {status}",
+    "error": "🚨 <b>Ошибка</b>: <code>{error}</code>\n{context}"
+  }
+}

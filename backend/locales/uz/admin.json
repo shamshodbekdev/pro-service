@@ -1,0 +1,19 @@
+{
+  "admin": {
+    "order_new": "🛒 <b>Yangi xarid</b> · {order_id}\n{product}\n💵 {total} · {method}\n👤 {user}\n📦 Qoldi: {stock}",
+    "low_stock": "⚠️ <b>Zaxira kam qoldi</b>: {product} — {n} ta",
+    "manual_delivery": "❗️ <b>Qo'lda yetkazish kerak</b>: {order_id} ({product}) — zaxira tugagan.",
+    "ticket_new": "💬 <b>Yangi murojaat #{ticket}</b>\n👤 {user}\n\n{text}",
+    "ticket_reply_btn": "Javob berish",
+    "ticket_close_btn": "Yopish",
+    "ticket_reply_prompt": "✍️ Murojaat #{ticket} uchun javob yozing (matn yoki rasm):",
+    "ticket_replied": "✅ Javob yuborildi (#{ticket}).",
+    "ticket_closed": "✅ Murojaat #{ticket} yopildi.",
+    "user_blocked_bot": "Foydalanuvchi botni bloklagan — xabar yetkazilmadi.",
+    "review_new": "⭐ <b>Yangi sharh</b> ({rating}/5) · {product}\n👤 {user}\n\n{text}",
+    "review_approve": "Tasdiqlash",
+    "review_reject": "Rad etish",
+    "review_done": "Sharh holati: {status}",
+    "error": "🚨 <b>Xatolik</b>: <code>{error}</code>\n{context}"
+  }
+}

@@ -6,6 +6,33 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-10
+
+### Added
+- Payment provider protocol with a registry bounded by `PAYMENT_MODE`; demo provider;
+  Payme and Click stubs with Stage-2 TODOs.
+- Delivery provider protocol; stock delivery with `FOR UPDATE SKIP LOCKED`
+  reservation; demo delivery that flags test mode.
+- Services: accounts (registration, own-phone check, roles), catalog (categories,
+  search, popular), checkout (orders with stock reservation, promo codes, 15-minute
+  expiry, idempotent payment handling, delivery, subscriptions, referral points),
+  subscriptions (auto-renew, renewal from current expiry), reviews (delivered orders
+  only, moderated), support tickets, referral leaderboard and contests, profile stats.
+- Telegram bot (aiogram 3): channel check, language, registration, deep links
+  (`ref_<id>`, `product_<id>`), catalog, product cards with stock/sold/rating, buy flow,
+  demo payment, delivery with copy-protected credentials, purchase history with
+  filters and `BOT-123` lookup, profile, subscriptions with progress bars, reviews,
+  contest and rating, support chat with admin replies, language switch.
+- Coloured buttons (`style`) everywhere; custom emoji with automatic fallback.
+- Redis FSM storage, per-user throttling, global error handler with admin alerts,
+  "bot blocked" handling.
+- `pro-service-bot` systemd unit (polling during development).
+- End-to-end bot flow tests in uz/ru/en with a recording Bot API session.
+
+### Fixed
+- Unit of Work no longer expires loaded objects on exit.
+- Row locks no longer touch outer-joined eager relationships.
+
 ## [0.1.0] - 2026-12-10
 
 ### Added
@@ -26,5 +53,6 @@ project uses [Semantic Versioning](https://semver.org/).
 - Dedicated Redis instance configuration and systemd unit.
 - Documentation: architecture, ADR 0001–0008.
 
-[Unreleased]: https://github.com/shamshodbekdev/pro-service/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/shamshodbekdev/pro-service/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/shamshodbekdev/pro-service/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/shamshodbekdev/pro-service/releases/tag/v0.1.0

@@ -22,6 +22,9 @@
     "review_exists": "Bu buyurtma uchun sharh allaqachon qoldirilgan.",
     "review_not_allowed": "Sharh faqat yetkazilgan buyurtma uchun qoldiriladi.",
     "payment_method_disabled": "Bu to'lov usuli hozircha mavjud emas.",
-    "maintenance": "Texnik ishlar olib borilmoqda. Birozdan so'ng qayta urinib ko'ring."
+    "maintenance": "Texnik ishlar olib borilmoqda. Birozdan so'ng qayta urinib ko'ring.",
+    "name_invalid": "Iltimos, ismingizni harflar bilan kiriting (2–64 belgi).",
+    "phone_invalid": "Telefon raqami noto'g'ri.",
+    "payment_amount_mismatch": "To'lov summasi buyurtmaga mos kelmadi."
   }
 }

@@ -13,3 +13,4 @@ Each ADR is immutable once accepted; a change of mind is a new ADR that supersed
 | [0006](0006-reuse-postgres-13-dedicated-redis.md) | Reuse PostgreSQL 13, dedicated Redis instance | Accepted |
 | [0007](0007-json-i18n-catalogs.md) | JSON i18n catalogs | Accepted |
 | [0008](0008-tests-in-isolated-schema.md) | Integration tests in an isolated PostgreSQL schema | Accepted |
+| [0009](0009-bot-navigation-ux.md) | Bot navigation: edit in place, one live screen | Accepted |

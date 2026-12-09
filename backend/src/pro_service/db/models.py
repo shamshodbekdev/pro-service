@@ -275,6 +275,7 @@ class Order(TimestampMixin, Base):
         str_enum(OrderStatus), default=OrderStatus.PENDING, index=True
     )
     payment_method: Mapped[PaymentMethod | None] = mapped_column(str_enum(PaymentMethod))
+    auto_renew: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     expires_at: Mapped[datetime] = mapped_column()
     paid_at: Mapped[datetime | None] = mapped_column()
     delivered_at: Mapped[datetime | None] = mapped_column()

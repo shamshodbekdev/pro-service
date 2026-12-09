@@ -53,6 +53,7 @@ class Settings(BaseSettings):
     public_base_url: str = "http://localhost:5173"
     webhook_path_secret: SecretStr = SecretStr("change-me")
     webhook_secret_token: SecretStr = SecretStr("change-me")
+    miniapp_enabled: bool = True  # show Mini App buttons (needs the webapp deployed)
     bot_host: str = "127.0.0.1"
     bot_port: int = 8031
 

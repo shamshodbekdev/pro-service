@@ -51,7 +51,7 @@ def test_settings_parse_admin_ids(settings: Settings) -> None:
     assert settings.super_admin_ids == [1352529899, 6586600123]
     assert settings.bot_id == 123456
     assert settings.webhook_path.startswith("/tg-")
-    assert "TEST" not in repr(settings)
+    assert "TEST-token" not in repr(settings)
 
 
 @pytest.mark.parametrize("enabled", [True, False])

@@ -1,0 +1,203 @@
+"""Bot application: dispatcher wiring, startup configuration, polling or webhook."""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+
+from aiogram import Bot, Dispatcher, Router
+from aiogram.client.default import DefaultBotProperties
+from aiogram.enums import ParseMode
+from aiogram.fsm.storage.base import DefaultKeyBuilder
+from aiogram.fsm.storage.redis import RedisStorage
+from aiogram.types import (
+    BotCommand,
+    BotCommandScopeChat,
+    BotCommandScopeDefault,
+    MenuButtonCommands,
+    MenuButtonWebApp,
+    WebAppInfo,
+)
+from aiogram.webhook.aiohttp_server import SimpleRequestHandler, setup_application
+from aiohttp import web
+
+from pro_service.bot.middlewares.context import ContextMiddleware
+from pro_service.bot.middlewares.gate import GateMiddleware
+from pro_service.bot.middlewares.throttling import ThrottlingMiddleware
+from pro_service.bot.notifier import Notifier
+from pro_service.bot.routers import errors
+from pro_service.bot.routers.admin import support as admin_support
+from pro_service.bot.routers.user import (
+    catalog,
+    fallback,
+    menu,
+    orders,
+    reviews,
+    start,
+    subscriptions,
+    support,
+)
+from pro_service.bot.ui import EmojiFallback
+from pro_service.core.config import BotMode, Settings, get_settings
+from pro_service.core.container import Container
+from pro_service.core.logging import get_logger, setup_logging
+from pro_service.domain.enums import AdminRole, Language
+from pro_service.services.registry import Services
+
+log = get_logger(__name__)
+
+
+def create_bot(settings: Settings) -> Bot:
+    return Bot(
+        settings.bot_token.get_secret_value(),
+        default=DefaultBotProperties(parse_mode=ParseMode.HTML, link_preview_is_disabled=True),
+    )
+
+
+def build_dispatcher(
+    services: Services, notifier: Notifier, *, throttle_limit: int = 5
+) -> Dispatcher:
+    storage = RedisStorage(
+        services.container.redis,
+        key_builder=DefaultKeyBuilder(prefix="ps:fsm", with_destiny=True),
+        state_ttl=7 * 86400,
+        data_ttl=7 * 86400,
+    )
+    dp = Dispatcher(storage=storage)
+    context = ContextMiddleware(services, notifier)
+    throttle = ThrottlingMiddleware(services.container.redis, limit=throttle_limit)
+    for observer in (dp.message, dp.callback_query):
+        observer.outer_middleware(context)
+        observer.outer_middleware(throttle)
+
+    # Onboarding and admin replies are reachable before the gate.
+    dp.include_router(errors.router)
+    dp.include_router(start.router)
+    dp.include_router(admin_support.router)
+
+    main = Router(name="main")
+    main.message.middleware(GateMiddleware())
+    main.callback_query.middleware(GateMiddleware())
+    main.include_routers(
+        menu.router,
+        catalog.router,
+        orders.router,
+        subscriptions.router,
+        reviews.router,
+        support.router,
+        fallback.router,
+    )
+    dp.include_router(main)
+    return dp
+
+
+async def configure_bot(bot: Bot, services: Services) -> None:
+    """Idempotent bot profile setup, run on every start (so a new token needs no manual steps)."""
+    settings = services.container.settings
+    runtime = await services.container.runtime.get()
+    tr = services.container.translator
+    for lang in Language:
+        code = None if lang is Language.UZ else lang.value
+        with contextlib.suppress(Exception):
+            await bot.set_my_description(
+                runtime.text("bot_description", lang.value)[:512], language_code=code
+            )
+            await bot.set_my_short_description(
+                runtime.text("bot_short_description", lang.value)[:120], language_code=code
+            )
+            await bot.set_my_commands(
+                [
+                    BotCommand(
+                        command="start",
+                        description=tr.t("menu.home_hint", lang.value).lstrip("🏠 "),
+                    ),
+                    BotCommand(command="menu", description=tr.t("menu.subscriptions", lang.value)),
+                ],
+                scope=BotCommandScopeDefault(),
+                language_code=code,
+            )
+    for admin_id in await services.accounts.admin_ids(AdminRole.SUPPORT):
+        with contextlib.suppress(Exception):
+            await bot.set_my_commands(
+                [
+                    BotCommand(command="start", description="Menu"),
+                    BotCommand(command="admin", description="Admin panel"),
+                ],
+                scope=BotCommandScopeChat(chat_id=admin_id),
+            )
+    if settings.miniapp_enabled and settings.public_base_url.startswith("https"):
+        button = MenuButtonWebApp(
+            text=runtime.brand_name[:16] or "Shop", web_app=WebAppInfo(url=settings.webapp_url)
+        )
+        await bot.set_chat_menu_button(menu_button=button)
+    else:
+        await bot.set_chat_menu_button(menu_button=MenuButtonCommands())
+
+
+def install_emoji_fallback(services: Services, notifier: Notifier) -> None:
+    async def disable() -> None:
+        runtime = await services.container.runtime.get()
+        if runtime.custom_emoji_enabled:
+            await services.container.runtime.update({"custom_emoji_enabled": False}, admin_id=0)
+            services.emoji.invalidate()
+            await notifier.on_error(
+                RuntimeError("custom emoji rejected by Telegram; fallback enabled"), "emoji"
+            )
+
+    EmojiFallback.callback = disable
+
+
+async def main() -> None:
+    settings = get_settings()
+    setup_logging(settings.log_level, json=settings.use_json_logs)
+    container = Container.build(settings, app_name="bot")
+    services = Services.build(container)
+    bot = create_bot(settings)
+    notifier = Notifier(bot, services)
+    services.checkout.post_payment_hooks.append(notifier.on_payment)
+    install_emoji_fallback(services, notifier)
+    dp = build_dispatcher(services, notifier)
+    me = await bot.me()
+    log.info("bot.starting", username=me.username, mode=settings.bot_mode.value)
+    await configure_bot(bot, services)
+    try:
+        if settings.bot_mode is BotMode.WEBHOOK:
+            await _run_webhook(bot, dp, settings)
+        else:
+            await bot.delete_webhook(drop_pending_updates=False)
+            await dp.start_polling(bot, allowed_updates=dp.resolve_used_update_types())
+    finally:
+        await bot.session.close()
+        await container.close()
+
+
+async def _run_webhook(bot: Bot, dp: Dispatcher, settings: Settings) -> None:
+    await bot.set_webhook(
+        settings.webhook_url,
+        secret_token=settings.webhook_secret_token.get_secret_value(),
+        allowed_updates=dp.resolve_used_update_types(),
+        drop_pending_updates=False,
+    )
+    app = web.Application()
+    SimpleRequestHandler(
+        dispatcher=dp, bot=bot, secret_token=settings.webhook_secret_token.get_secret_value()
+    ).register(app, path=settings.webhook_path)
+
+    async def health(_: web.Request) -> web.Response:
+        return web.json_response({"status": "ok"})
+
+    app.router.add_get("/health", health)
+    setup_application(app, dp, bot=bot)
+    runner = web.AppRunner(app, access_log=None)
+    await runner.setup()
+    site = web.TCPSite(runner, settings.bot_host, settings.bot_port)
+    await site.start()
+    log.info("bot.webhook_listening", host=settings.bot_host, port=settings.bot_port)
+    try:
+        await asyncio.Event().wait()
+    finally:
+        await runner.cleanup()
+
+
+def run() -> None:
+    asyncio.run(main())

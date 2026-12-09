@@ -19,12 +19,20 @@ from typing import Self
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from pro_service.db.repositories.catalog import CategoryRepository, ProductRepository
+from pro_service.db.repositories.channels import BannerRepository, ChannelRepository
 from pro_service.db.repositories.misc import (
     AdminRepository,
     AuditRepository,
     EmojiRepository,
     SettingsRepository,
 )
+from pro_service.db.repositories.orders import OrderRepository, PaymentRepository
+from pro_service.db.repositories.promo import PromoRepository
+from pro_service.db.repositories.referral import ReferralRepository
+from pro_service.db.repositories.reviews import ReviewRepository
+from pro_service.db.repositories.stock import StockRepository
+from pro_service.db.repositories.subscriptions import SubscriptionRepository
+from pro_service.db.repositories.support import SupportRepository
 from pro_service.db.repositories.users import UserRepository
 
 
@@ -49,6 +57,16 @@ class UnitOfWork:
         self.settings = SettingsRepository(s)
         self.emoji = EmojiRepository(s)
         self.audit = AuditRepository(s)
+        self.stock = StockRepository(s)
+        self.orders = OrderRepository(s)
+        self.payments = PaymentRepository(s)
+        self.subscriptions = SubscriptionRepository(s)
+        self.promo = PromoRepository(s)
+        self.reviews = ReviewRepository(s)
+        self.referral = ReferralRepository(s)
+        self.support = SupportRepository(s)
+        self.channels = ChannelRepository(s)
+        self.banners = BannerRepository(s)
         return self
 
     async def __aexit__(
@@ -59,8 +77,10 @@ class UnitOfWork:
     ) -> None:
         assert self._session is not None
         try:
-            if exc_type is not None or self._session.in_transaction():
+            if exc_type is not None:
                 await self._session.rollback()
+            # Otherwise close() discards anything not committed without expiring the
+            # loaded objects, so results stay usable after the block.
         finally:
             await self._session.close()
             self._session = None
