@@ -83,6 +83,7 @@ class CatalogService:
         query: str | None = None,
         sort: ProductSort = ProductSort.POSITION,
         popular_only: bool = False,
+        service: str | None = None,
         page: int = 1,
         per_page: int = 8,
     ) -> Page[ProductView]:
@@ -96,6 +97,8 @@ class CatalogService:
             stmt = stmt.where(Product.category_id == category_id)
         if popular_only:
             stmt = stmt.where(Product.is_popular.is_(True))
+        if service:
+            stmt = stmt.where(Product.service == service)
         if query:
             like = f"%{query.strip()}%"
             stmt = stmt.where(
