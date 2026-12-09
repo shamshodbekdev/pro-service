@@ -54,4 +54,7 @@ webapp: ## Run the Mini App dev server
 build: ## Build the Mini App
 	cd $(WEBAPP) && npm run build
 
-.PHONY: help install lint format typecheck test check migrate migration seed bot api worker webapp build
+publish: ## Build and publish the Mini App: make publish docroot=/home/<domain>/public_html user=<site-user>
+	deploy/publish-webapp.sh "$(docroot)" "$(user)"
+
+.PHONY: help install lint format typecheck test check migrate migration seed bot api worker webapp build publish

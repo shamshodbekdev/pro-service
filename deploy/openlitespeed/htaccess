@@ -1,0 +1,7 @@
+# Mini App SPA fallback (published to the document root as .htaccess).
+# Backend paths are proxied by vhost contexts and must never be rewritten.
+RewriteEngine On
+RewriteCond %{REQUEST_URI} !^/(api|tg-|assets/)
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^ /index.html [L]

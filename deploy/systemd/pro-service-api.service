@@ -1,0 +1,33 @@
+[Unit]
+Description=Pro Service - HTTP API for the Telegram Mini App (FastAPI)
+After=network-online.target postgresql.service pro-service-redis.service
+Wants=network-online.target pro-service-redis.service
+
+[Service]
+Type=simple
+User=pro-service
+Group=pro-service
+WorkingDirectory=/opt/pro-service/backend
+EnvironmentFile=/opt/pro-service/.env
+Environment=PYTHONUNBUFFERED=1
+# One worker by design (low-RAM host); listens on 127.0.0.1 only, OpenLiteSpeed proxies /api/.
+ExecStart=/opt/pro-service/backend/.venv/bin/python -m pro_service.api
+Restart=always
+RestartSec=3
+TimeoutStopSec=20
+MemoryMax=350M
+
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+ReadWritePaths=/var/lib/pro-service
+
+[Install]
+WantedBy=multi-user.target
