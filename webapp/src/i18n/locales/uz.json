@@ -1,0 +1,68 @@
+{
+  "currency": "so'm",
+  "duration": { "day_one": "{{count}} kun", "day_other": "{{count}} kun", "month_one": "{{count}} oy", "month_other": "{{count}} oy", "year_one": "{{count}} yil", "year_other": "{{count}} yil" },
+  "nav": { "home": "Bosh sahifa", "orders": "Buyurtmalar", "subscriptions": "Obunalar", "profile": "Profil" },
+  "common": {
+    "retry": "Qayta urinish", "loading": "Yuklanmoqda…", "error": "Nimadir xato ketdi", "network": "Internet aloqasini tekshiring",
+    "empty": "Hozircha bo'sh", "all": "Barchasi", "copy": "Nusxa olish", "copied": "Nusxa olindi", "share": "Ulashish",
+    "cancel": "Bekor qilish", "save": "Saqlash", "close": "Yopish", "back": "Orqaga", "more": "Yana ko'rsatish", "send": "Yuborish",
+    "test_mode": "TEST REJIMI", "test_mode_hint": "To'lovlar sinov rejimida — haqiqiy pul yechilmaydi."
+  },
+  "home": {
+    "greeting": "Salom, {{name}}!", "subtitle": "Premium obunalar — tez, ishonchli, kafolatli",
+    "search": "Xizmat qidirish…", "categories": "Kategoriyalar", "popular": "Ommabop", "products_count_one": "{{count}} ta mahsulot", "products_count_other": "{{count}} ta mahsulot",
+    "quick_subscriptions": "Obunalarim", "quick_referral": "Konkurs", "quick_reviews": "Sharhlar", "quick_support": "Yordam",
+    "guarantee": "Kafolat", "instant": "Darhol yetkazish", "support_24": "Qo'llab-quvvatlash"
+  },
+  "catalog": {
+    "sort": { "position": "Tavsiya", "popular": "Ommabop", "price_asc": "Arzonroq", "price_desc": "Qimmatroq", "new": "Yangi" },
+    "no_results": "Hech narsa topilmadi", "no_results_hint": "Boshqa so'z bilan qidirib ko'ring",
+    "in_stock": "Mavjud", "out_of_stock": "Tugagan", "sold": "{{count}} ta sotilgan", "stock_left": "{{count}} ta qoldi", "popular_badge": "Ommabop"
+  },
+  "product": {
+    "duration": "Muddat", "description": "Tavsif", "reviews": "Sharhlar", "no_reviews": "Hali sharh yo'q", "rating": "Reyting",
+    "buy": "Sotib olish · {{price}}", "out_of_stock": "Vaqtincha tugagan", "promo": "Promokod", "promo_placeholder": "Promokodni kiriting",
+    "promo_apply": "Qo'llash", "promo_applied": "−{{amount}} chegirma", "auto_renew": "Avtomatik uzaytirish", "auto_renew_hint": "Muddat tugashidan oldin eslatma va tayyor buyurtma",
+    "you_save": "{{percent}}% tejaysiz", "features": { "warranty": "To'liq muddatga kafolat", "instant": "To'lovdan so'ng darhol", "support": "Savollarga tezkor javob" }
+  },
+  "order": {
+    "title": "Buyurtma {{id}}", "status": { "pending": "To'lov kutilmoqda", "paid": "To'langan", "delivered": "Yetkazildi", "cancelled": "Bekor qilingan", "expired": "Muddati o'tgan", "refunded": "Qaytarilgan" },
+    "price": "Narx", "discount": "Chegirma", "total": "Jami", "promo": "Promokod", "remove_promo": "Olib tashlash",
+    "method": "To'lov usuli", "pay": "{{amount}} to'lash", "expires_in": "Buyurtma {{time}} ichida bekor bo'ladi", "expired_hint": "To'lov vaqti tugadi. Mahsulotni qayta tanlang.",
+    "cancel": "Buyurtmani bekor qilish", "cancel_confirm": "Buyurtmani bekor qilasizmi?", "buy_again": "Qayta sotib olish",
+    "credentials": "Kirish ma'lumotlari", "credentials_hint": "Ma'lumotlarni hech kimga bermang. Parolni o'zgartirmang — kafolat bekor bo'ladi.",
+    "show_credentials": "Ma'lumotlarni ko'rsatish", "valid_until": "Amal qiladi: {{date}} gacha", "review_prompt": "Xizmatni baholang", "renewal": "Uzaytirish",
+    "created": "Yaratilgan", "paid_at": "To'langan", "auto_renew_on": "Avto-uzaytirish yoqilgan"
+  },
+  "pay": {
+    "title": "To'lov", "test_banner": "Bu sinov to'lovi. Haqiqiy pul yechilmaydi.", "amount": "To'lov summasi", "order": "Buyurtma", "merchant": "Qabul qiluvchi",
+    "confirm": "To'lovni tasdiqlash", "cancel": "Bekor qilish", "success": "To'lov qabul qilindi!", "success_hint": "Mahsulot yetkazildi — ma'lumotlar botga ham yuborildi.",
+    "open_order": "Buyurtmani ochish", "already_paid": "Bu to'lov allaqachon amalga oshirilgan", "cancelled": "To'lov bekor qilindi", "card": "Sinov kartasi"
+  },
+  "orders": { "title": "Buyurtmalarim", "filter": { "all": "Barchasi", "delivered": "Yetkazilgan", "pending": "Kutilmoqda", "cancelled": "Bekor qilingan" }, "empty": "Hali buyurtma yo'q", "empty_hint": "Katalogdan kerakli obunani tanlang", "to_catalog": "Katalogga o'tish" },
+  "subs": {
+    "title": "Obunalarim", "empty": "Faol obunalar yo'q", "days_left_one": "{{count}} kun qoldi", "days_left_other": "{{count}} kun qoldi", "expires": "Tugaydi: {{date}}",
+    "auto_renew": "Avto-uzaytirish", "renew": "Uzaytirish", "ends_soon": "Tez orada tugaydi"
+  },
+  "profile": {
+    "title": "Profil", "purchases": "Xaridlar", "spent": "Sarflangan", "subscriptions": "Obunalar", "invited": "Taklif qilinganlar", "points": "Ballar",
+    "language": "Til", "member_since": "{{date}} dan beri a'zo", "menu": { "orders": "Buyurtmalarim", "subscriptions": "Obunalarim", "referral": "Konkurs va referal", "reviews": "Sharhlar", "support": "Qo'llab-quvvatlash", "admin": "Admin panel" }
+  },
+  "referral": {
+    "title": "Konkurs", "your_link": "Sizning havolangiz", "share_text": "Premium obunalarni arzon va kafolat bilan oling 👇", "rules": "Qanday ball to'planadi",
+    "rule_registration_one": "Do'stingiz ro'yxatdan o'tsa — {{count}} ball", "rule_registration_other": "Do'stingiz ro'yxatdan o'tsa — {{count}} ball",
+    "rule_purchase_one": "Do'stingiz xarid qilsa — {{count}} ball", "rule_purchase_other": "Do'stingiz xarid qilsa — {{count}} ball",
+    "my_points": "Ballarim", "my_place": "O'rnim", "invited": "Takliflar", "prizes": "Sovrinlar", "leaderboard": "Reyting", "no_contest": "Hozir faol konkurs yo'q",
+    "no_leaders": "Hali ishtirokchilar yo'q — birinchi bo'ling!", "ends": "Tugaydi: {{date}}", "you": "siz"
+  },
+  "reviews": {
+    "title": "Sharhlar", "write": "Sharh yozish", "your_orders": "Baholash kutilmoqda", "rating_placeholder": "Taassurotlaringiz (ixtiyoriy)", "submit": "Yuborish",
+    "thanks": "Rahmat! Sharh moderatsiyadan so'ng chop etiladi.", "count_one": "{{count}} ta sharh", "count_other": "{{count}} ta sharh", "empty": "Hali sharh yo'q", "channel": "Sharhlar kanali"
+  },
+  "support": {
+    "title": "Qo'llab-quvvatlash", "placeholder": "Xabar yozing…", "hint": "Savolingizni yozing — operator shu yerda va botda javob beradi.", "admin": "Operator", "you": "Siz",
+    "status": { "open": "Ochiq", "answered": "Javob berildi", "closed": "Yopilgan" }
+  },
+  "gate": { "title": "Avval ro'yxatdan o'ting", "text": "Xarid qilish uchun botda ism va telefon raqamingizni tasdiqlang — bu 20 soniya oladi.", "open_bot": "Botni ochish", "outside": "Ilovani Telegram ichida oching", "banned": "Hisobingiz bloklangan" },
+  "errors": { "not_found": "Topilmadi", "title": "Xatolik" }
+}

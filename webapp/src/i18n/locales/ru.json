@@ -1,0 +1,68 @@
+{
+  "currency": "сум",
+  "duration": { "day_one": "{{count}} день", "day_few": "{{count}} дня", "day_many": "{{count}} дней", "day_other": "{{count}} дня", "month_one": "{{count}} месяц", "month_few": "{{count}} месяца", "month_many": "{{count}} месяцев", "month_other": "{{count}} месяца", "year_one": "{{count}} год", "year_few": "{{count}} года", "year_many": "{{count}} лет", "year_other": "{{count}} года" },
+  "nav": { "home": "Главная", "orders": "Заказы", "subscriptions": "Подписки", "profile": "Профиль" },
+  "common": {
+    "retry": "Повторить", "loading": "Загрузка…", "error": "Что-то пошло не так", "network": "Проверьте подключение к интернету",
+    "empty": "Пока пусто", "all": "Все", "copy": "Копировать", "copied": "Скопировано", "share": "Поделиться",
+    "cancel": "Отмена", "save": "Сохранить", "close": "Закрыть", "back": "Назад", "more": "Показать ещё", "send": "Отправить",
+    "test_mode": "ТЕСТОВЫЙ РЕЖИМ", "test_mode_hint": "Платежи в тестовом режиме — реальные деньги не списываются."
+  },
+  "home": {
+    "greeting": "Привет, {{name}}!", "subtitle": "Премиум-подписки — быстро, надёжно, с гарантией",
+    "search": "Поиск сервиса…", "categories": "Категории", "popular": "Популярное", "products_count_one": "{{count}} товар", "products_count_few": "{{count}} товара", "products_count_many": "{{count}} товаров", "products_count_other": "{{count}} товара",
+    "quick_subscriptions": "Мои подписки", "quick_referral": "Конкурс", "quick_reviews": "Отзывы", "quick_support": "Поддержка",
+    "guarantee": "Гарантия", "instant": "Мгновенная выдача", "support_24": "Поддержка"
+  },
+  "catalog": {
+    "sort": { "position": "Рекомендуем", "popular": "Популярные", "price_asc": "Дешевле", "price_desc": "Дороже", "new": "Новые" },
+    "no_results": "Ничего не найдено", "no_results_hint": "Попробуйте другой запрос",
+    "in_stock": "В наличии", "out_of_stock": "Нет в наличии", "sold": "Продано: {{count}}", "stock_left": "Осталось: {{count}}", "popular_badge": "Хит"
+  },
+  "product": {
+    "duration": "Срок", "description": "Описание", "reviews": "Отзывы", "no_reviews": "Отзывов пока нет", "rating": "Рейтинг",
+    "buy": "Купить · {{price}}", "out_of_stock": "Временно нет в наличии", "promo": "Промокод", "promo_placeholder": "Введите промокод",
+    "promo_apply": "Применить", "promo_applied": "Скидка −{{amount}}", "auto_renew": "Автопродление", "auto_renew_hint": "Напомним до окончания и подготовим заказ",
+    "you_save": "Экономия {{percent}}%", "features": { "warranty": "Гарантия на весь срок", "instant": "Сразу после оплаты", "support": "Быстрые ответы на вопросы" }
+  },
+  "order": {
+    "title": "Заказ {{id}}", "status": { "pending": "Ожидает оплаты", "paid": "Оплачен", "delivered": "Выдан", "cancelled": "Отменён", "expired": "Истёк", "refunded": "Возвращён" },
+    "price": "Цена", "discount": "Скидка", "total": "Итого", "promo": "Промокод", "remove_promo": "Убрать",
+    "method": "Способ оплаты", "pay": "Оплатить {{amount}}", "expires_in": "Заказ будет отменён через {{time}}", "expired_hint": "Время на оплату истекло. Выберите товар заново.",
+    "cancel": "Отменить заказ", "cancel_confirm": "Отменить заказ?", "buy_again": "Купить снова",
+    "credentials": "Данные для входа", "credentials_hint": "Никому не передавайте данные. Не меняйте пароль — иначе гарантия аннулируется.",
+    "show_credentials": "Показать данные", "valid_until": "Действует до {{date}}", "review_prompt": "Оцените сервис", "renewal": "Продление",
+    "created": "Создан", "paid_at": "Оплачен", "auto_renew_on": "Автопродление включено"
+  },
+  "pay": {
+    "title": "Оплата", "test_banner": "Это тестовый платёж. Реальные деньги не списываются.", "amount": "Сумма к оплате", "order": "Заказ", "merchant": "Получатель",
+    "confirm": "Подтвердить оплату", "cancel": "Отменить", "success": "Оплата получена!", "success_hint": "Товар выдан — данные также отправлены в бот.",
+    "open_order": "Открыть заказ", "already_paid": "Этот платёж уже проведён", "cancelled": "Платёж отменён", "card": "Тестовая карта"
+  },
+  "orders": { "title": "Мои заказы", "filter": { "all": "Все", "delivered": "Выданные", "pending": "Ожидают", "cancelled": "Отменённые" }, "empty": "Заказов пока нет", "empty_hint": "Выберите подписку в каталоге", "to_catalog": "Перейти в каталог" },
+  "subs": {
+    "title": "Мои подписки", "empty": "Нет активных подписок", "days_left_one": "Остался {{count}} день", "days_left_few": "Осталось {{count}} дня", "days_left_many": "Осталось {{count}} дней", "days_left_other": "Осталось {{count}} дня", "expires": "Истекает: {{date}}",
+    "auto_renew": "Автопродление", "renew": "Продлить", "ends_soon": "Скоро закончится"
+  },
+  "profile": {
+    "title": "Профиль", "purchases": "Покупки", "spent": "Потрачено", "subscriptions": "Подписки", "invited": "Приглашено", "points": "Баллы",
+    "language": "Язык", "member_since": "С нами с {{date}}", "menu": { "orders": "Мои заказы", "subscriptions": "Мои подписки", "referral": "Конкурс и рефералы", "reviews": "Отзывы", "support": "Поддержка", "admin": "Админ-панель" }
+  },
+  "referral": {
+    "title": "Конкурс", "your_link": "Ваша ссылка", "share_text": "Премиум-подписки дёшево и с гарантией 👇", "rules": "Как начисляются баллы",
+    "rule_registration_one": "Друг зарегистрировался — {{count}} балл", "rule_registration_few": "Друг зарегистрировался — {{count}} балла", "rule_registration_many": "Друг зарегистрировался — {{count}} баллов", "rule_registration_other": "Друг зарегистрировался — {{count}} балла",
+    "rule_purchase_one": "Друг совершил покупку — {{count}} балл", "rule_purchase_few": "Друг совершил покупку — {{count}} балла", "rule_purchase_many": "Друг совершил покупку — {{count}} баллов", "rule_purchase_other": "Друг совершил покупку — {{count}} балла",
+    "my_points": "Мои баллы", "my_place": "Моё место", "invited": "Приглашения", "prizes": "Призы", "leaderboard": "Рейтинг", "no_contest": "Сейчас нет активного конкурса",
+    "no_leaders": "Участников пока нет — будьте первым!", "ends": "Завершится: {{date}}", "you": "вы"
+  },
+  "reviews": {
+    "title": "Отзывы", "write": "Написать отзыв", "your_orders": "Ждут оценки", "rating_placeholder": "Ваши впечатления (необязательно)", "submit": "Отправить",
+    "thanks": "Спасибо! Отзыв появится после модерации.", "count_one": "{{count}} отзыв", "count_few": "{{count}} отзыва", "count_many": "{{count}} отзывов", "count_other": "{{count}} отзыва", "empty": "Отзывов пока нет", "channel": "Канал отзывов"
+  },
+  "support": {
+    "title": "Поддержка", "placeholder": "Напишите сообщение…", "hint": "Опишите вопрос — оператор ответит здесь и в боте.", "admin": "Оператор", "you": "Вы",
+    "status": { "open": "Открыт", "answered": "Есть ответ", "closed": "Закрыт" }
+  },
+  "gate": { "title": "Сначала регистрация", "text": "Чтобы покупать, подтвердите имя и номер телефона в боте — это займёт 20 секунд.", "open_bot": "Открыть бота", "outside": "Откройте приложение внутри Telegram", "banned": "Ваш аккаунт заблокирован" },
+  "errors": { "not_found": "Не найдено", "title": "Ошибка" }
+}

@@ -1,0 +1,68 @@
+{
+  "currency": "UZS",
+  "duration": { "day_one": "{{count}} day", "day_other": "{{count}} days", "month_one": "{{count}} month", "month_other": "{{count}} months", "year_one": "{{count}} year", "year_other": "{{count}} years" },
+  "nav": { "home": "Home", "orders": "Orders", "subscriptions": "Subscriptions", "profile": "Profile" },
+  "common": {
+    "retry": "Try again", "loading": "Loading…", "error": "Something went wrong", "network": "Check your internet connection",
+    "empty": "Nothing here yet", "all": "All", "copy": "Copy", "copied": "Copied", "share": "Share",
+    "cancel": "Cancel", "save": "Save", "close": "Close", "back": "Back", "more": "Show more", "send": "Send",
+    "test_mode": "TEST MODE", "test_mode_hint": "Payments are in test mode — no real money is charged."
+  },
+  "home": {
+    "greeting": "Hi, {{name}}!", "subtitle": "Premium subscriptions — fast, reliable, guaranteed",
+    "search": "Search services…", "categories": "Categories", "popular": "Popular", "products_count_one": "{{count}} product", "products_count_other": "{{count}} products",
+    "quick_subscriptions": "My subscriptions", "quick_referral": "Contest", "quick_reviews": "Reviews", "quick_support": "Support",
+    "guarantee": "Warranty", "instant": "Instant delivery", "support_24": "Support"
+  },
+  "catalog": {
+    "sort": { "position": "Featured", "popular": "Popular", "price_asc": "Cheapest", "price_desc": "Priciest", "new": "Newest" },
+    "no_results": "Nothing found", "no_results_hint": "Try a different search",
+    "in_stock": "In stock", "out_of_stock": "Sold out", "sold": "{{count}} sold", "stock_left": "{{count}} left", "popular_badge": "Popular"
+  },
+  "product": {
+    "duration": "Duration", "description": "Description", "reviews": "Reviews", "no_reviews": "No reviews yet", "rating": "Rating",
+    "buy": "Buy · {{price}}", "out_of_stock": "Temporarily sold out", "promo": "Promo code", "promo_placeholder": "Enter promo code",
+    "promo_apply": "Apply", "promo_applied": "−{{amount}} off", "auto_renew": "Auto-renew", "auto_renew_hint": "We'll remind you before it ends and prepare the order",
+    "you_save": "Save {{percent}}%", "features": { "warranty": "Warranty for the full term", "instant": "Right after payment", "support": "Fast answers to questions" }
+  },
+  "order": {
+    "title": "Order {{id}}", "status": { "pending": "Awaiting payment", "paid": "Paid", "delivered": "Delivered", "cancelled": "Cancelled", "expired": "Expired", "refunded": "Refunded" },
+    "price": "Price", "discount": "Discount", "total": "Total", "promo": "Promo code", "remove_promo": "Remove",
+    "method": "Payment method", "pay": "Pay {{amount}}", "expires_in": "Order is cancelled in {{time}}", "expired_hint": "Payment time is over. Please choose the product again.",
+    "cancel": "Cancel order", "cancel_confirm": "Cancel this order?", "buy_again": "Buy again",
+    "credentials": "Login details", "credentials_hint": "Never share these details. Don't change the password — it voids the warranty.",
+    "show_credentials": "Show details", "valid_until": "Valid until {{date}}", "review_prompt": "Rate the service", "renewal": "Renewal",
+    "created": "Created", "paid_at": "Paid", "auto_renew_on": "Auto-renew on"
+  },
+  "pay": {
+    "title": "Payment", "test_banner": "This is a test payment. No real money is charged.", "amount": "Amount due", "order": "Order", "merchant": "Merchant",
+    "confirm": "Confirm payment", "cancel": "Cancel", "success": "Payment received!", "success_hint": "Delivered — the details were also sent to the bot.",
+    "open_order": "Open order", "already_paid": "This payment is already completed", "cancelled": "Payment cancelled", "card": "Test card"
+  },
+  "orders": { "title": "My orders", "filter": { "all": "All", "delivered": "Delivered", "pending": "Pending", "cancelled": "Cancelled" }, "empty": "No orders yet", "empty_hint": "Pick a subscription in the catalog", "to_catalog": "Go to catalog" },
+  "subs": {
+    "title": "My subscriptions", "empty": "No active subscriptions", "days_left_one": "{{count}} day left", "days_left_other": "{{count}} days left", "expires": "Expires: {{date}}",
+    "auto_renew": "Auto-renew", "renew": "Renew", "ends_soon": "Ending soon"
+  },
+  "profile": {
+    "title": "Profile", "purchases": "Purchases", "spent": "Spent", "subscriptions": "Subscriptions", "invited": "Invited", "points": "Points",
+    "language": "Language", "member_since": "Member since {{date}}", "menu": { "orders": "My orders", "subscriptions": "My subscriptions", "referral": "Contest & referrals", "reviews": "Reviews", "support": "Support", "admin": "Admin panel" }
+  },
+  "referral": {
+    "title": "Contest", "your_link": "Your link", "share_text": "Premium subscriptions, cheap and guaranteed 👇", "rules": "How to earn points",
+    "rule_registration_one": "A friend signs up — {{count}} point", "rule_registration_other": "A friend signs up — {{count}} points",
+    "rule_purchase_one": "A friend makes a purchase — {{count}} point", "rule_purchase_other": "A friend makes a purchase — {{count}} points",
+    "my_points": "My points", "my_place": "My place", "invited": "Invites", "prizes": "Prizes", "leaderboard": "Leaderboard", "no_contest": "No active contest right now",
+    "no_leaders": "No participants yet — be the first!", "ends": "Ends: {{date}}", "you": "you"
+  },
+  "reviews": {
+    "title": "Reviews", "write": "Write a review", "your_orders": "Waiting for your rating", "rating_placeholder": "Your impressions (optional)", "submit": "Submit",
+    "thanks": "Thank you! Your review will appear after moderation.", "count_one": "{{count}} review", "count_other": "{{count}} reviews", "empty": "No reviews yet", "channel": "Reviews channel"
+  },
+  "support": {
+    "title": "Support", "placeholder": "Type a message…", "hint": "Describe your question — an operator replies here and in the bot.", "admin": "Operator", "you": "You",
+    "status": { "open": "Open", "answered": "Answered", "closed": "Closed" }
+  },
+  "gate": { "title": "Sign up first", "text": "To buy, confirm your name and phone number in the bot — it takes 20 seconds.", "open_bot": "Open the bot", "outside": "Open this app inside Telegram", "banned": "Your account is blocked" },
+  "errors": { "not_found": "Not found", "title": "Error" }
+}
