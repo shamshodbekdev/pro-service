@@ -67,7 +67,7 @@ jobs:
           uv run alembic check
       - name: Tests
         run: uv run pytest --cov --cov-report=term --cov-report=xml
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: coverage-backend
           path: backend/coverage.xml
