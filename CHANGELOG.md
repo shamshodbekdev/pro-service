@@ -6,6 +6,25 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-10
+
+### Added
+- FastAPI app (`pro-service-api` unit, one uvicorn worker on 127.0.0.1:8030):
+  Telegram `initData` authentication, localized JSON errors, per-user rate limits,
+  request ids, health check.
+- User API: config, profile, catalog with search/sort/variants, promo quotes, orders,
+  demo payment, credentials, subscriptions with auto-renew and renewal, referral contest,
+  reviews, support tickets. Stage-2 webhook endpoints reserved.
+- Mini App (React 18, Vite, Tailwind, TanStack Query/Router, Framer Motion, i18next):
+  home with banners, categories and popular items; search; category lists with sorting;
+  product page with durations, promo code and auto-renew; order page with a countdown;
+  TEST MODE checkout page; orders, subscriptions, profile with language switch,
+  contest and leaderboard, reviews, support chat. Telegram BackButton and haptics.
+- OpenLiteSpeed managed vhost block (API proxy, immutable assets, CSP) and a
+  publish script that writes the build as the site user.
+- CI job for the Mini App (ESLint, tsc, Vitest, build).
+- ADR-0010 and `docs/api.md`.
+
 ## [0.2.0] - 2026-12-10
 
 ### Added
@@ -53,6 +72,7 @@ project uses [Semantic Versioning](https://semver.org/).
 - Dedicated Redis instance configuration and systemd unit.
 - Documentation: architecture, ADR 0001–0008.
 
-[Unreleased]: https://github.com/shamshodbekdev/pro-service/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/shamshodbekdev/pro-service/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/shamshodbekdev/pro-service/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/shamshodbekdev/pro-service/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/shamshodbekdev/pro-service/releases/tag/v0.1.0

@@ -192,7 +192,7 @@ backups and **how to switch to the client's bot token** (edit `.env` and restart
 
 - [x] **Phase 1:** foundation (tooling, CI, schema, i18n, seed)
 - [x] **Phase 2:** bot user flows with demo payment and delivery
-- [ ] **Phase 3:** API and user Mini App
+- [x] **Phase 3:** API and user Mini App
 - [ ] **Phase 4:** admin Mini App, admin bot features, notifications, broadcasts
 - [ ] **Phase 5:** jobs, hardening, test coverage, docs, deploy scripts
 - [ ] **Phase 6:** production deploy (webhook, menu button), `v1.0.0-demo`
