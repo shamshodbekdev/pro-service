@@ -1,0 +1,35 @@
+[Unit]
+Description=Pro Service - Telegram bot (aiogram)
+After=network-online.target postgresql.service pro-service-redis.service
+Wants=network-online.target
+Requires=pro-service-redis.service
+
+[Service]
+Type=simple
+User=pro-service
+Group=pro-service
+WorkingDirectory=/opt/pro-service/backend
+EnvironmentFile=/opt/pro-service/.env
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/opt/pro-service/backend/.venv/bin/python -m pro_service.bot
+Restart=always
+RestartSec=3
+TimeoutStopSec=20
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=pro-service-bot
+MemoryMax=300M
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+ReadWritePaths=/var/lib/pro-service
+
+[Install]
+WantedBy=multi-user.target
