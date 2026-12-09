@@ -1,0 +1,103 @@
+[project]
+name = "pro-service"
+version = "0.1.0"
+description = "Pro Service: Telegram bot and Mini App for selling digital subscriptions"
+license = { text = "Proprietary" }
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "aiogram>=3.34.0",
+    "alembic>=1.20.1",
+    "apscheduler<4",
+    "asyncpg>=0.32.0",
+    "cryptography>=51.0.1",
+    "fastapi>=0.166.0",
+    "httpx>=0.29.0",
+    "orjson>=3.13.0",
+    "pillow>=13.0.0",
+    "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.4",
+    "python-multipart>=0.0.34",
+    "redis>=8.2.0",
+    "sqlalchemy[asyncio]>=2.1.10",
+    "structlog>=26.1.0",
+    "uvicorn[standard]>=0.56.0",
+]
+
+[project.scripts]
+pro-service = "pro_service.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/pro_service"]
+
+[dependency-groups]
+dev = [
+    "asgi-lifespan>=2.1.0",
+    "fakeredis>=2.41.0",
+    "mypy>=2.4.1",
+    "pre-commit>=4.7.0",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.6",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+extend-exclude = ["migrations/versions"]
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "ASYNC", "RUF", "N", "C4", "PIE", "PT", "RET", "TC", "S", "DTZ", "LOG", "G"]
+ignore = [
+  "RUF001", "RUF002", "RUF003",  # Cyrillic / typographic characters are intentional
+  "S101",                         # assert is fine (tests + invariants)
+  "TC001", "TC002", "TC003",      # runtime imports needed by pydantic/sqlalchemy/aiogram
+  "S311",                         # random is not used for crypto
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S", "PT011", "DTZ"]
+"src/pro_service/seed/data.py" = ["E501"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["pro_service"]
+
+[tool.ruff.format]
+quote-style = "double"
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+mypy_path = "src"
+packages = ["pro_service"]
+plugins = ["pydantic.mypy"]
+warn_unreachable = true
+disallow_any_generics = false
+
+[[tool.mypy.overrides]]
+module = ["apscheduler.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = ["integration: needs PostgreSQL (TEST_DATABASE_URL or DATABASE_URL)"]
+filterwarnings = ["error::pytest.PytestUnraisableExceptionWarning"]
+
+[tool.coverage.run]
+source = ["pro_service"]
+branch = true
+omit = ["src/pro_service/seed/data.py"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+exclude_lines = ["pragma: no cover", "if TYPE_CHECKING:", "raise NotImplementedError", "\\.\\.\\."]
