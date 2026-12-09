@@ -1,0 +1,223 @@
+{
+  "lang": {
+    "prompt": "🌐 Tilni tanlang · Выберите язык · Choose language",
+    "changed": "✅ Language changed: English"
+  },
+  "channels": {
+    "text": "{icon} <b>Please subscribe to our channel to use the bot</b>\n\nThen tap «✅ I've joined».",
+    "join": "Join: {title}",
+    "check": "✅ I've joined",
+    "not_joined": "You haven't joined all channels yet 🙏"
+  },
+  "reg": {
+    "ask_name": "{icon} <b>Welcome!</b>\n\nTo register, please type your <b>name</b>:",
+    "name_invalid": "Please enter your name using letters (2–64 characters).",
+    "ask_phone": "📱 Thanks, <b>{name}</b>!\n\nNow share your <b>phone number</b> with the button below:",
+    "share_phone": "📱 Share phone number",
+    "phone_foreign": "Please share <b>your own</b> number — tap the button below.",
+    "use_button": "Please use the «📱 Share phone number» button below.",
+    "done": "🎉 <b>You're registered!</b>"
+  },
+  "menu": {
+    "subscriptions": "Subscriptions",
+    "history": "Purchase history",
+    "profile": "Profile",
+    "expiry": "When does my subscription end?",
+    "reviews": "Reviews",
+    "contest": "Contest",
+    "rating": "Rating",
+    "support": "Contact admin",
+    "language": "Language",
+    "webapp": "Open store",
+    "placeholder": "Choose a section",
+    "welcome": "{icon} <b>{brand}</b>\n\n{text}",
+    "home_hint": "🏠 Main menu"
+  },
+  "common": {
+    "back": "Back",
+    "home": "Main menu",
+    "cancel": "Cancel",
+    "prev": "Previous",
+    "next": "Next",
+    "refresh": "Refresh",
+    "skip": "Skip",
+    "processing": "⏳ Processing…",
+    "pcs": "{n} pcs",
+    "page": "{page}/{pages}",
+    "date_format": "%d.%m.%Y",
+    "datetime_format": "%d.%m.%Y %H:%M",
+    "time_format": "%H:%M",
+    "currency": "so'm",
+    "action_cancelled": "Cancelled."
+  },
+  "catalog": {
+    "title": "{icon} <b>Subscriptions</b>\n\nChoose a category 👇",
+    "all": "All products",
+    "mine": "My subscriptions",
+    "popular": "Popular",
+    "search": "Search",
+    "search_prompt": "🔎 Search: type a product name (e.g. <i>Canva</i> or <i>ChatGPT</i>):",
+    "search_title": "🔎 Results for <b>«{query}»</b>: {count}",
+    "search_empty": "🔎 Nothing found for «{query}». Try another word.",
+    "category_title": "{icon} <b>{name}</b> · {count} products\n\nChoose a product 👇",
+    "all_title": "🗂 <b>All products</b> · {count}",
+    "popular_title": "🔥 <b>Popular products</b>",
+    "empty": "No products in this section yet."
+  },
+  "product": {
+    "duration": "{icon} Duration: <b>{duration}</b>",
+    "price": "{icon} Price: <b>{price}</b>",
+    "price_discount": "{icon} Price: <s>{old}</s> <b>{price}</b> · −{percent}%",
+    "stock": "{icon} In stock: <b>{n}</b>",
+    "stock_out": "{icon} Out of stock",
+    "sold": "{icon} Sold: <b>{n}</b>",
+    "rating": "{icon} Rating: <b>{rating}</b> ({n} reviews)",
+    "buy": "Buy — {price}",
+    "out_of_stock": "Out of stock — contact admin",
+    "autorenew_on": "Auto-renew: on",
+    "autorenew_off": "Auto-renew: off",
+    "autorenew_info": "🔁 With auto-renew on we'll remind you before the subscription ends and send a one-tap renewal button.",
+    "reviews_btn": "Reviews ({n})",
+    "reviews_btn_empty": "Reviews"
+  },
+  "order": {
+    "title": "🧾 <b>Order {order_id}</b>",
+    "product": "Product: <b>{name}</b>",
+    "price": "Price: {price}",
+    "discount": "Discount ({code}): −{amount}",
+    "total": "<b>Total: {total}</b>",
+    "autorenew": "🔁 Auto-renew is on",
+    "renewal": "🔁 Subscription renewal",
+    "choose_method": "Choose a payment method 👇",
+    "valid_for": "{icon} The link is valid for <b>{minutes} minutes</b> (until {until}). After that, choose the product again.",
+    "promo_btn": "Promo code",
+    "promo_remove": "Remove promo code",
+    "promo_prompt": "🎟 Enter your promo code:",
+    "promo_applied": "✅ Promo code applied!",
+    "promo_removed": "Promo code removed.",
+    "cancel_btn": "Cancel order",
+    "cancelled": "❌ Order {order_id} was cancelled.",
+    "expired": "⌛️ Order {order_id} has expired. Please choose the product again.",
+    "status_label": "Status: {status}",
+    "method": "Payment method: {method}",
+    "created_at": "Created: {date}",
+    "paid_at": "Paid: {date}",
+    "show_creds": "Show login details",
+    "leave_review": "Leave a review",
+    "buy_again": "Buy again",
+    "status": {
+      "pending": "⏳ Awaiting payment",
+      "paid": "💳 Paid",
+      "delivered": "✅ Delivered",
+      "expired": "⌛️ Expired",
+      "cancelled": "❌ Cancelled",
+      "refunded": "↩️ Refunded"
+    },
+    "pay_btn": "Go to payment"
+  },
+  "pay": {
+    "title": "{icon} <b>TEST MODE</b> · {method}\n\nOrder: <b>{order_id}</b>\nAmount: <b>{total}</b>\n\nThis is a test payment — no real money is charged.",
+    "open_page": "Open payment page",
+    "confirm": "Confirm payment (test)",
+    "cancel": "Cancel payment",
+    "cancelled": "Payment cancelled. You can choose another method.",
+    "success": "✅ <b>Payment received!</b>\nOrder {order_id} — {total}",
+    "manual": "✅ Payment received. An admin will deliver your product shortly."
+  },
+  "delivery": {
+    "title": "{icon} <b>Order {order_id} delivered!</b>\n<b>{name}</b>",
+    "creds": "🔑 <b>Login details:</b>\n<code>{creds}</code>",
+    "valid_until": "📅 Valid until: <b>{date}</b>",
+    "test_note": "🧪 <i>Test mode: these credentials are not real.</i>",
+    "tip": "Never share these details. Questions? Use «Contact admin».",
+    "review_btn": "Leave a review",
+    "subs_btn": "My subscriptions"
+  },
+  "history": {
+    "title": "🧾 <b>Purchase history</b> · {count}",
+    "empty": "🧾 You have no purchases yet.",
+    "filter_all": "All",
+    "filter_delivered": "Delivered",
+    "filter_pending": "Pending",
+    "filter_cancelled": "Cancelled",
+    "find_btn": "Find order by ID",
+    "find_prompt": "🔎 Enter an order number (e.g. <code>BOT-652</code>):"
+  },
+  "profile": {
+    "title": "👤 <b>Profile</b>",
+    "name": "Name: <b>{value}</b>",
+    "username": "Username: {value}",
+    "id": "{icon} ID: <code>{value}</code>",
+    "phone": "{icon} Phone: {value}",
+    "registered": "{icon} Registered: {value}",
+    "purchases": "🛍 Purchases: <b>{value}</b>",
+    "spent": "{icon} Total spent: <b>{value}</b>",
+    "active": "📦 Active subscriptions: <b>{value}</b>",
+    "points": "⭐ Points: <b>{value}</b>",
+    "invited": "{icon} Friends invited: <b>{value}</b>"
+  },
+  "subs": {
+    "title": "⏳ <b>Your active subscriptions</b>",
+    "empty": "📭 You have no active subscriptions.\n\nGet your first one right now 👇",
+    "buy_btn": "Buy a subscription",
+    "item": "{icon} <b>{name}</b>\n   📅 until {date} · <b>{days} days</b> left\n   {bar}",
+    "autorenew_mark": "🔁 auto-renew",
+    "renew_btn": "Renew: {name}",
+    "autorenew_toggle_on": "Turn on auto-renew: {name}",
+    "autorenew_toggle_off": "Turn off auto-renew: {name}",
+    "autorenew_enabled": "🔁 Auto-renew turned on",
+    "autorenew_disabled": "Auto-renew turned off"
+  },
+  "reviews": {
+    "choose_service": "⭐ <b>Reviews</b>\n\nChoose a service — opinions of real customers 👇",
+    "service_title": "⭐ <b>{service}</b> · {rating} ({n} reviews)",
+    "service_title_empty": "⭐ <b>{service}</b>",
+    "empty": "No reviews for this service yet. Be the first!",
+    "item": "{stars} <b>{name}</b> · {product}\n{text}<i>{date}</i>",
+    "channel_btn": "Reviews channel",
+    "write_btn": "Write a review",
+    "pick_order": "✍️ Which purchase would you like to review?",
+    "no_orders": "Make a purchase first — reviews are accepted only from real customers.",
+    "rate_prompt": "⭐ <b>{name}</b>\n\nRate the service:",
+    "text_prompt": "{stars}\n\nNow write your review (or «Skip»):",
+    "thanks": "🙏 Thank you! Your review will be published after moderation."
+  },
+  "contest": {
+    "title": "🏆 <b>{title}</b>",
+    "title_default": "🏆 <b>Invite friends</b>",
+    "period": "{icon} {start} — {end}",
+    "prizes": "🎁 <b>Prizes:</b>",
+    "prize_line": "{medal} {title}",
+    "link": "{icon} Your link:\n<code>{link}</code>",
+    "points": "⭐ Your points: <b>{points}</b>",
+    "invited": "{icon} Friends invited: <b>{n}</b>",
+    "rules": "📌 <b>Rules:</b>\n• a friend registers — <b>+{reg} point</b>\n• a friend makes a purchase — <b>+{buy} points</b>\n• inviting yourself doesn't count",
+    "top": "🏅 <b>Top 10</b>",
+    "top_line": "{medal} {name} — <b>{points}</b>",
+    "top_empty": "Nobody has points yet. Be the first!",
+    "share_btn": "Share with friends",
+    "share_text": "{brand} — premium subscriptions store. Join 👇",
+    "your_place": "📍 Your place: <b>#{place}</b> · {points} points",
+    "not_ranked": "📍 You're not ranked yet — invite your friends!"
+  },
+  "rating": {
+    "title": "📊 <b>Rating</b>"
+  },
+  "support": {
+    "prompt": "💬 <b>Contact admin</b>\n\n{text}\n\nType your message here (text or photo):",
+    "fallback": "Or write directly: {username}",
+    "sent": "✅ Message sent (ticket #{ticket}). You'll get the reply in this chat.",
+    "reply_title": "💬 <b>Admin reply</b> (ticket #{ticket}):\n\n{text}",
+    "reply_btn": "Reply",
+    "closed": "✅ Ticket #{ticket} is closed. Write any time if you have more questions!",
+    "unsupported": "Please send text or a photo."
+  },
+  "referral": {
+    "registered": "🎉 Your friend <b>{name}</b> registered: <b>+{points} point</b>!",
+    "purchase": "💰 Your friend <b>{name}</b> made a purchase: <b>+{points} points</b>!"
+  },
+  "renew": {
+    "reminder": "⏰ Your <b>{name}</b> subscription ends in <b>{days} days</b> ({date}).\n\nRenew in one tap 👇",
+    "btn": "Renew — {price}"
+  }
+}

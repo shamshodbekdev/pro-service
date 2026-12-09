@@ -20,6 +20,7 @@ dependencies = [
     "redis>=8.2.0",
     "sqlalchemy[asyncio]>=2.1.10",
     "structlog>=26.1.0",
+    "tzdata>=2026.6",
     "uvicorn[standard]>=0.56.0",
 ]
 
@@ -61,7 +62,7 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S", "PT011", "DTZ"]
+"tests/**" = ["S", "PT011", "PT018", "DTZ", "E501"]
 "src/pro_service/seed/data.py" = ["E501"]
 
 [tool.ruff.lint.isort]
@@ -95,6 +96,7 @@ filterwarnings = ["error::pytest.PytestUnraisableExceptionWarning"]
 [tool.coverage.run]
 source = ["pro_service"]
 branch = true
+concurrency = ["greenlet", "thread"]
 omit = ["src/pro_service/seed/data.py"]
 
 [tool.coverage.report]

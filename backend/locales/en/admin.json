@@ -1,0 +1,19 @@
+{
+  "admin": {
+    "order_new": "🛒 <b>New purchase</b> · {order_id}\n{product}\n💵 {total} · {method}\n👤 {user}\n📦 Stock left: {stock}",
+    "low_stock": "⚠️ <b>Low stock</b>: {product} — {n} left",
+    "manual_delivery": "❗️ <b>Manual delivery needed</b>: {order_id} ({product}) — out of stock.",
+    "ticket_new": "💬 <b>New ticket #{ticket}</b>\n👤 {user}\n\n{text}",
+    "ticket_reply_btn": "Reply",
+    "ticket_close_btn": "Close",
+    "ticket_reply_prompt": "✍️ Type your reply to ticket #{ticket} (text or photo):",
+    "ticket_replied": "✅ Reply sent (#{ticket}).",
+    "ticket_closed": "✅ Ticket #{ticket} closed.",
+    "user_blocked_bot": "The user blocked the bot — message not delivered.",
+    "review_new": "⭐ <b>New review</b> ({rating}/5) · {product}\n👤 {user}\n\n{text}",
+    "review_approve": "Approve",
+    "review_reject": "Reject",
+    "review_done": "Review status: {status}",
+    "error": "🚨 <b>Error</b>: <code>{error}</code>\n{context}"
+  }
+}
