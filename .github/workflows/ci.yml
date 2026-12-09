@@ -46,7 +46,7 @@ jobs:
       TEST_REDIS_URL: redis://localhost:6379/1
       SUPER_ADMIN_IDS: "1"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v6
         with:
           enable-cache: true
