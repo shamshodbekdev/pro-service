@@ -1,0 +1,27 @@
+{
+  "errors": {
+    "unexpected": "Kutilmagan xatolik yuz berdi. Iltimos, birozdan so'ng qayta urinib ko'ring.",
+    "unauthorized": "Avtorizatsiyadan o'tilmadi. Ilovani bot orqali qayta oching.",
+    "forbidden": "Bu bo'limga kirish huquqingiz yo'q.",
+    "not_found": "Ma'lumot topilmadi.",
+    "conflict": "Amalni bajarib bo'lmadi, ma'lumotlar o'zgargan. Qayta urinib ko'ring.",
+    "invalid": "Noto'g'ri ma'lumot kiritildi.",
+    "rate_limited": "Juda tez! Bir necha soniya kuting.",
+    "out_of_stock": "Afsuski, bu mahsulot hozircha tugagan. Tez orada to'ldiriladi.",
+    "order_expired": "Buyurtma muddati tugadi. Mahsulotni qaytadan tanlang.",
+    "order_not_payable": "Bu buyurtmani to'lab bo'lmaydi.",
+    "order_id_invalid": "Buyurtma raqami noto'g'ri. Namuna: BOT-652",
+    "order_not_found": "{order_id} raqamli buyurtma topilmadi.",
+    "promo_invalid": "Promokod noto'g'ri yoki muddati tugagan.",
+    "promo_limit": "Promokoddan foydalanish limiti tugagan.",
+    "promo_not_applicable": "Promokod bu mahsulotga amal qilmaydi.",
+    "promo_min_amount": "Promokod uchun minimal buyurtma summasi: {amount}.",
+    "banned": "Hisobingiz bloklangan. Savollar bo'lsa, administratorga yozing.",
+    "not_registered": "Avval botda ro'yxatdan o'ting: /start",
+    "product_inactive": "Bu mahsulot hozircha sotuvda emas.",
+    "review_exists": "Bu buyurtma uchun sharh allaqachon qoldirilgan.",
+    "review_not_allowed": "Sharh faqat yetkazilgan buyurtma uchun qoldiriladi.",
+    "payment_method_disabled": "Bu to'lov usuli hozircha mavjud emas.",
+    "maintenance": "Texnik ishlar olib borilmoqda. Birozdan so'ng qayta urinib ko'ring."
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "errors": {
+    "unexpected": "Something went wrong. Please try again in a moment.",
+    "unauthorized": "Authorization failed. Please reopen the app from the bot.",
+    "forbidden": "You don't have access to this section.",
+    "not_found": "Nothing found.",
+    "conflict": "The action could not be completed because the data changed. Please try again.",
+    "invalid": "Invalid data.",
+    "rate_limited": "Too fast! Please wait a few seconds.",
+    "out_of_stock": "Sorry, this product is out of stock. It will be restocked soon.",
+    "order_expired": "The order has expired. Please choose the product again.",
+    "order_not_payable": "This order can't be paid.",
+    "order_id_invalid": "Invalid order number. Example: BOT-652",
+    "order_not_found": "Order {order_id} was not found.",
+    "promo_invalid": "The promo code is invalid or expired.",
+    "promo_limit": "This promo code has reached its usage limit.",
+    "promo_not_applicable": "This promo code doesn't apply to this product.",
+    "promo_min_amount": "Minimum order amount for this promo code: {amount}.",
+    "banned": "Your account is blocked. Contact the admin if you have questions.",
+    "not_registered": "Please register in the bot first: /start",
+    "product_inactive": "This product is not on sale right now.",
+    "review_exists": "You have already reviewed this order.",
+    "review_not_allowed": "You can only review a delivered order.",
+    "payment_method_disabled": "This payment method is not available right now.",
+    "maintenance": "Maintenance in progress. Please try again later."
+  }
+}
