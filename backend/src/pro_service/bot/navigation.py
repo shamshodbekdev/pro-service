@@ -117,15 +117,14 @@ async def present(
 
 
 async def send_main_menu(bot: Bot, chat_id: int, ui: UI, *, text: str | None = None) -> None:
-    """Install the reply keyboard, then greet with the «Open shop» button under the text.
+    """One message: the greeting (or ``text``) with the reply keyboard.
 
-    A message carries either a reply keyboard or inline buttons, so this takes two messages.
+    A message can carry a reply keyboard or inline buttons, not both, so the shop is
+    opened from the chat's menu button, which the greeting points to.
     """
-    if text is not None:
-        await send(bot, chat_id, text, home.main_keyboard(ui))
-        return
-    await send(bot, chat_id, ui.t("menu.home_hint"), home.main_keyboard(ui))
-    await send(bot, chat_id, *home.welcome(ui))
+    await send(
+        bot, chat_id, text if text is not None else home.start_text(ui), home.main_keyboard(ui)
+    )
 
 
 async def open_product(

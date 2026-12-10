@@ -330,7 +330,7 @@ async def test_unregistered_user_is_sent_to_onboarding(harness: Harness) -> None
     assert user is not None and not user.is_registered
 
 
-async def test_start_keyboard_layout_and_shop_button(
+async def test_start_sends_one_welcome_with_keyboard(
     harness: Harness, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     h = harness
@@ -358,13 +358,12 @@ async def test_start_keyboard_layout_and_shop_button(
         ["💬 Admin bilan aloqa"],
     ]
     assert keyboards[-1].resize_keyboard and keyboards[-1].is_persistent
-    welcome = sent[-1]
+    # Exactly one message: the greeting carries the reply keyboard and points to the
+    # menu button that opens the shop.
+    assert len(sent) == 1
+    welcome = sent[0]
     assert '<tg-emoji emoji-id="' in welcome.text  # premium emoji in the greeting
-    assert isinstance(welcome.reply_markup, InlineKeyboardMarkup)
-    shop = welcome.reply_markup.inline_keyboard[0][0]
-    assert shop.web_app is not None and shop.web_app.url.startswith("https://shop.example")
-    assert shop.style == "success"
-    assert "Do'konni ochish" in shop.text
+    assert "Pro Service" in welcome.text and "Do'konni ochish" in welcome.text
 
     # Every label of every language opens its screen (keyboard taps send a new message).
     for row in layout:

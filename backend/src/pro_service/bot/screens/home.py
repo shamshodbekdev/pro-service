@@ -77,6 +77,16 @@ def welcome_text(ui: UI) -> str:
     )
 
 
+def start_text(ui: UI) -> str:
+    """/start greeting; points to the «menu button» that opens the Mini App."""
+    text = welcome_text(ui)
+    if ui.miniapp:
+        text += "\n\n" + ui.t(
+            "menu.shop_hint", icon=ui.e("menu.subscriptions"), button=ui.brand[:16] or "Shop"
+        )
+    return text
+
+
 def shop_button(ui: UI) -> InlineKeyboardButton:
     return ui.btn(
         ui.t("menu.webapp"),
@@ -85,12 +95,6 @@ def shop_button(ui: UI) -> InlineKeyboardButton:
         custom_emoji_id=ui.emoji.custom_id("menu.webapp") or None,
         fallback_emoji="🛍",
     )
-
-
-def welcome(ui: UI) -> tuple[str, InlineKeyboardMarkup | None]:
-    """/start greeting with the «🛍 Open shop» Mini App button right under it."""
-    markup = kb([[shop_button(ui)]]) if ui.miniapp else None
-    return welcome_text(ui), markup
 
 
 def hub(ui: UI) -> tuple[str, InlineKeyboardMarkup]:
