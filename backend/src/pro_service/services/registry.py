@@ -11,6 +11,7 @@ from pro_service.delivery.demo.provider import DemoDeliveryProvider
 from pro_service.delivery.stock.provider import StockDeliveryProvider
 from pro_service.payments.registry import PaymentRegistry
 from pro_service.services.accounts import AccountService
+from pro_service.services.admin import AdminService
 from pro_service.services.catalog import CatalogService
 from pro_service.services.channels import ChannelGate
 from pro_service.services.checkout import CheckoutService
@@ -36,6 +37,7 @@ class Services:
     emoji: EmojiService
     channels: ChannelGate
     payments: PaymentRegistry
+    admin: AdminService
 
     @classmethod
     def build(cls, c: Container) -> Services:
@@ -61,4 +63,10 @@ class Services:
             emoji=EmojiService(c.uow, c.runtime),
             channels=ChannelGate(c.uow, c.runtime, c.redis),
             payments=payments,
+            admin=AdminService(
+                uow=c.uow,
+                checkout=checkout,
+                box=c.secret_box,
+                super_admin_ids=frozenset(c.settings.super_admin_ids),
+            ),
         )

@@ -25,6 +25,15 @@
     "maintenance": "Texnik ishlar olib borilmoqda. Birozdan so'ng qayta urinib ko'ring.",
     "name_invalid": "Iltimos, ismingizni harflar bilan kiriting (2–64 belgi).",
     "phone_invalid": "Telefon raqami noto'g'ri.",
-    "payment_amount_mismatch": "To'lov summasi buyurtmaga mos kelmadi."
+    "payment_amount_mismatch": "To'lov summasi buyurtmaga mos kelmadi.",
+    "order_not_refundable": "Faqat to'langan buyurtmani qaytarish mumkin.",
+    "order_not_deliverable": "Faqat to'langan va hali yetkazilmagan buyurtmani yetkazish mumkin.",
+    "slug_taken": "Bu slug band.",
+    "promo_exists": "Bunday promokod allaqachon bor.",
+    "promo_code_format": "Promokod faqat harf, raqam, - va _ dan iborat bo'lishi kerak.",
+    "promo_value": "Chegirma qiymati noto'g'ri.",
+    "emoji_id_format": "Emoji ID faqat raqamlardan iborat bo'ladi.",
+    "broadcast_button": "Tugma uchun matn va https:// havola kerak.",
+    "user_not_found": "Foydalanuvchi topilmadi. U avval botni ishga tushirishi kerak."
   }
 }

@@ -14,6 +14,11 @@
     "review_approve": "Одобрить",
     "review_reject": "Отклонить",
     "review_done": "Статус отзыва: {status}",
-    "error": "🚨 <b>Ошибка</b>: <code>{error}</code>\n{context}"
+    "error": "🚨 <b>Ошибка</b>: <code>{error}</code>\n{context}",
+    "panel": "📊 <b>Админ-панель</b>\n\n💵 Сегодня: <b>{revenue_today}</b> · {orders_today} заказ(ов)\n📅 30 дней: <b>{revenue_month}</b> · {orders_month}\n👥 Пользователи: {users_total} (+{users_today} сегодня)\n\n⏳ Ожидают оплаты: {pending}\n❗️ Ручная выдача: {manual}\n💬 Открытые обращения: {tickets}\n⭐ Отзывы на модерации: {reviews}",
+    "open_panel": "Открыть админ-панель",
+    "open_orders": "Заказы",
+    "open_tickets": "Обращения",
+    "broadcast_done": "📣 Рассылка #{id} завершена.\n✅ Отправлено: {sent}\n🚫 Заблокировали: {blocked}\n⚠️ Ошибки: {failed}"
   }
 }

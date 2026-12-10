@@ -14,6 +14,11 @@
     "review_approve": "Tasdiqlash",
     "review_reject": "Rad etish",
     "review_done": "Sharh holati: {status}",
-    "error": "🚨 <b>Xatolik</b>: <code>{error}</code>\n{context}"
+    "error": "🚨 <b>Xatolik</b>: <code>{error}</code>\n{context}",
+    "panel": "📊 <b>Admin panel</b>\n\n💵 Bugun: <b>{revenue_today}</b> · {orders_today} ta buyurtma\n📅 30 kun: <b>{revenue_month}</b> · {orders_month} ta\n👥 Foydalanuvchilar: {users_total} (+{users_today} bugun)\n\n⏳ To'lov kutilmoqda: {pending}\n❗️ Qo'lda yetkazish: {manual}\n💬 Ochiq murojaatlar: {tickets}\n⭐ Moderatsiyadagi sharhlar: {reviews}",
+    "open_panel": "Admin panelni ochish",
+    "open_orders": "Buyurtmalar",
+    "open_tickets": "Murojaatlar",
+    "broadcast_done": "📣 Xabarnoma #{id} yakunlandi.\n✅ Yuborildi: {sent}\n🚫 Bloklagan: {blocked}\n⚠️ Xato: {failed}"
   }
 }

@@ -25,6 +25,15 @@
     "maintenance": "Maintenance in progress. Please try again later.",
     "name_invalid": "Please enter your name using letters (2–64 characters).",
     "phone_invalid": "Invalid phone number.",
-    "payment_amount_mismatch": "The payment amount doesn't match the order."
+    "payment_amount_mismatch": "The payment amount doesn't match the order.",
+    "order_not_refundable": "Only a paid order can be refunded.",
+    "order_not_deliverable": "Only a paid, not yet delivered order can be delivered.",
+    "slug_taken": "This slug is already taken.",
+    "promo_exists": "This promo code already exists.",
+    "promo_code_format": "Promo code: letters, digits, - and _ only.",
+    "promo_value": "Invalid discount value.",
+    "emoji_id_format": "An emoji id contains digits only.",
+    "broadcast_button": "A button needs a text and an https:// link.",
+    "user_not_found": "User not found. They need to start the bot first."
   }
 }
