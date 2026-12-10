@@ -21,16 +21,17 @@ from aiogram.exceptions import (
 )
 from aiogram.types import InlineKeyboardMarkup, Message
 
-from pro_service.bot.callbacks import ReviewMod, Ticket
+from pro_service.bot.callbacks import Menu, Prod, ReviewMod, Sub, Ticket
 from pro_service.bot.context import UIFactory
 from pro_service.bot.screens import orders as order_screens
 from pro_service.bot.ui import UI, Markup, kb, send
 from pro_service.core.logging import get_logger
-from pro_service.db.models import Review, User
+from pro_service.db.models import Order, Review, Subscription, User
 from pro_service.domain.enums import AdminRole, MediaType
 from pro_service.services.accounts import RegistrationResult
 from pro_service.services.checkout import PaymentOutcome
 from pro_service.services.registry import Services
+from pro_service.services.subscriptions import Reminder
 from pro_service.services.support import TicketPost
 
 log = get_logger(__name__)
@@ -288,6 +289,58 @@ class Notifier:
             return text, markup
 
         await self.to_admins(build, minimum=AdminRole.ADMIN)
+
+    # ------------------------------------------------------------------ scheduled jobs
+
+    async def on_order_expired(self, order: Order) -> None:
+        """The order message keeps its text; its pay buttons give way to «Choose again»."""
+        if not order.bot_message_id:
+            return
+        ui = await self.ui.for_user(order.user_id)
+        markup = kb(
+            [[ui.btn(ui.t("order.choose_again_btn"), Prod(id=order.product_id), icon="shop.buy")]]
+        )
+        with contextlib.suppress(TelegramBadRequest, TelegramNotFound, TelegramForbiddenError):
+            await self.bot.edit_message_reply_markup(
+                chat_id=order.user_id, message_id=order.bot_message_id, reply_markup=markup
+            )
+
+    def _subscription_message(
+        self, ui: UI, sub: Subscription, key: str, **kwargs: Any
+    ) -> tuple[str, Markup]:
+        name = f"{ui.pick(sub.product.name)} · {ui.duration(sub.product.duration_days)}"
+        text = ui.t(
+            key,
+            icon=ui.emoji.custom_html(sub.product.custom_emoji_id, sub.product.emoji),
+            name=escape(name),
+            date=ui.date(sub.expires_at),
+            **kwargs,
+        )
+        rows = [
+            [
+                ui.btn(
+                    ui.t("subs.renew_now_btn"),
+                    Sub(id=sub.id, a="r"),
+                    icon="nav.refresh",
+                    style="success",
+                )
+            ]
+        ]
+        rows.append([ui.btn(ui.t("catalog.mine"), Menu(to="subs"), icon="shop.mine")])
+        return text, kb(rows)
+
+    async def on_subscription_reminder(self, reminder: Reminder) -> None:
+        sub = reminder.subscription
+        key = "subs.reminder_autorenew" if sub.auto_renew else "subs.reminder"
+        await self.to_user(
+            sub.user_id,
+            lambda ui: self._subscription_message(ui, sub, key, days=reminder.days_left),
+        )
+
+    async def on_subscription_ended(self, sub: Subscription) -> None:
+        await self.to_user(
+            sub.user_id, lambda ui: self._subscription_message(ui, sub, "subs.ended")
+        )
 
     async def on_error(self, error: BaseException, context: str) -> None:
         if not await self.once("error-notify", 60):
