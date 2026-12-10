@@ -9,7 +9,7 @@ from datetime import timedelta
 from sqlalchemy import func, select
 
 from pro_service.core.emoji import DEFAULT_EMOJI
-from pro_service.core.emoji_packs import PACK_IDS
+from pro_service.core.emoji_packs import PACK_IDS, SUPERSEDED
 from pro_service.core.security import SecretBox
 from pro_service.db.base import utcnow
 from pro_service.db.models import (
@@ -64,6 +64,11 @@ async def seed(uow: UnitOfWork, box: SecretBox, *, with_stock: bool = True) -> S
             report.emoji += 1
         elif entry.custom_emoji_id is None and definition.custom_emoji_id:
             entry.custom_emoji_id = definition.custom_emoji_id
+        elif key in SUPERSEDED and entry.custom_emoji_id == SUPERSEDED[key][0]:
+            # Still the old default (not an admin edit): move to the new default.
+            entry.custom_emoji_id = definition.custom_emoji_id
+            if entry.fallback == SUPERSEDED[key][1]:
+                entry.fallback = definition.fallback
 
     # --- categories
     categories: dict[str, Category] = {}
