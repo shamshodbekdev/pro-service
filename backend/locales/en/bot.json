@@ -114,7 +114,8 @@
       "cancelled": "❌ Cancelled",
       "refunded": "↩️ Refunded"
     },
-    "pay_btn": "Go to payment"
+    "pay_btn": "Go to payment",
+    "choose_again_btn": "Choose again"
   },
   "pay": {
     "title": "{icon} <b>TEST MODE</b> · {method}\n\nOrder: <b>{order_id}</b>\nAmount: <b>{total}</b>\n\nThis is a test payment — no real money is charged.",
@@ -167,7 +168,11 @@
     "autorenew_toggle_on": "Turn on auto-renew: {name}",
     "autorenew_toggle_off": "Turn off auto-renew: {name}",
     "autorenew_enabled": "🔁 Auto-renew turned on",
-    "autorenew_disabled": "Auto-renew turned off"
+    "autorenew_disabled": "Auto-renew turned off",
+    "renew_now_btn": "Renew now",
+    "reminder": "{icon} Your <b>{name}</b> subscription ends in <b>{days} days</b> ({date}).\n\nRenew now to avoid a gap — the new period starts when the current one ends.",
+    "reminder_autorenew": "{icon} Your <b>{name}</b> subscription ends in <b>{days} days</b> ({date}).\n\n🔁 Auto-renew is on: pay with one tap — the new period starts when the current one ends.",
+    "ended": "{icon} Your <b>{name}</b> subscription has ended ({date}).\n\nRenew to keep using it."
   },
   "reviews": {
     "choose_service": "⭐ <b>Reviews</b>\n\nChoose a service — opinions of real customers 👇",

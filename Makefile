@@ -45,8 +45,11 @@ bot: ## Run the bot (polling in development)
 api: ## Run the API with autoreload
 	$(UV) uvicorn pro_service.api.app:create_app --factory --reload --host 127.0.0.1 --port 8030
 
-worker: ## Run the background jobs worker
-	$(UV) python -m pro_service.jobs
+backup: ## Dump the database now (pg_dump with rotation)
+	$(UV) pro-service backup
+
+deploy: ## Update a running installation: make deploy docroot=... user=...
+	deploy/deploy.sh $(docroot) $(user)
 
 webapp: ## Run the Mini App dev server
 	cd $(WEBAPP) && npm run dev
@@ -57,4 +60,4 @@ build: ## Build the Mini App
 publish: ## Build and publish the Mini App: make publish docroot=/home/<domain>/public_html user=<site-user>
 	deploy/publish-webapp.sh "$(docroot)" "$(user)"
 
-.PHONY: help install lint format typecheck test check migrate migration seed bot api worker webapp build publish
+.PHONY: help install lint format typecheck test check migrate migration seed bot api backup deploy webapp build publish

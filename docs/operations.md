@@ -1,0 +1,72 @@
+# Operations
+
+Day-to-day running of a Pro Service installation. Deployment itself is in
+[deployment.md](deployment.md).
+
+## Services
+
+| Unit | Purpose | Memory cap |
+|---|---|---|
+| `pro-service-api` | FastAPI, one uvicorn worker on 127.0.0.1:8030 | systemd `MemoryMax` |
+| `pro-service-bot` | aiogram bot, broadcaster and scheduled jobs | 300 MB |
+| `pro-service-redis` | dedicated Redis on 127.0.0.1:6382 | 64 MB |
+
+```bash
+systemctl status pro-service-api pro-service-bot pro-service-redis
+journalctl -u pro-service-bot -f            # structured logs (JSON in production)
+journalctl -u pro-service-bot | grep job.    # scheduled job runs and failures
+curl -s http://127.0.0.1:8030/api/health     # {"status":"ok","database":true,"redis":true,...}
+```
+
+## Scheduled jobs (ADR-0013)
+
+| Job | When | What |
+|---|---|---|
+| `expire_orders` | every minute | unpaid orders after 15 min → expired, stock released, pay buttons → «Choose again» |
+| `expire_subscriptions` | every 5 min | ended subscriptions → expired, user gets «Renew now» |
+| `remind_subscriptions` | every 15 min | 3 days and 1 day before the end, once each |
+| `backup` | daily 03:30 Tashkent | `pg_dump` to `BACKUP_DIR`, rotation by `BACKUP_KEEP_DAYS` |
+
+A failure is logged as `job.failed` and reported to super admins (at most once a minute).
+
+## Backups
+
+```bash
+runuser -u pro-service -- /opt/pro-service/backend/.venv/bin/pro-service backup   # now
+ls -l /var/lib/pro-service/backups/
+```
+
+Restore into a fresh database (never over a live one without a fresh backup first):
+
+```bash
+systemctl stop pro-service-bot pro-service-api
+createdb -h 127.0.0.1 -U <db-user> <new-db>
+pg_restore -h 127.0.0.1 -U <db-user> -d <new-db> --no-owner /var/lib/pro-service/backups/<file>.dump
+# point DATABASE_URL in .env at <new-db>, then:
+systemctl start pro-service-api pro-service-bot
+```
+
+Copy the backup directory off the server regularly; a backup on the same disk does not
+survive losing the disk.
+
+## Common tasks
+
+| Task | Command |
+|---|---|
+| Update to the latest `main` | `git pull && deploy/deploy.sh <docroot> <site-user>` |
+| Grant an admin role | Admin panel → Users → user → Role (super admins only), or `pro-service create-admin` |
+| Check premium emoji | `pro-service emoji-check --send <telegram-id>` |
+| Switch to live payments (Stage 2) | `PAYMENT_MODE=live` plus provider keys in `.env`, then restart |
+
+## Limits and protection
+
+* Bot: per-user throttling in Redis. Users who block the bot are marked and skipped by
+  broadcasts.
+* API:
+  * Authentication uses Telegram `initData` only (HMAC, 24 h max age).
+  * 120 requests/min per user, with stricter limits on orders, promo codes, credentials,
+    reviews and tickets.
+  * 30 failed logins/min per IP address. `X-Forwarded-For` is trusted only from the local
+    proxy.
+* Errors: users get a friendly message, and super admins get a rate-limited report with
+  the context.

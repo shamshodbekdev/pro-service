@@ -16,7 +16,7 @@ flowchart LR
     DR[(Mini App build<br/>document root)]
     API[pro-service-api<br/>FastAPI :8030]
     BOT[pro-service-bot<br/>aiogram :8031]
-    WRK[pro-service-worker<br/>APScheduler]
+    WRK[scheduler + broadcaster<br/>inside the bot]
     PG[(PostgreSQL)]
     RD[(Redis :6382)]
   end
@@ -31,7 +31,7 @@ flowchart LR
   SVC -- notifications --> TG
 ```
 
-The bot, the API and the worker are **thin adapters** over one shared `services`
+The bot (with its scheduler) and the API are **thin adapters** over one shared `services`
 layer, so the bot and the Mini App always show the same data and enforce the same rules.
 
 ## Layers
@@ -93,7 +93,7 @@ Key invariants enforced by the database:
 stateDiagram-v2
   [*] --> pending: create order (price + promo snapshot)
   pending --> paid: provider confirms (webhook / demo confirm)
-  pending --> expired: 15 min passed (worker job)
+  pending --> expired: 15 min passed (expire_orders job)
   pending --> cancelled: user cancels
   paid --> delivered: stock item reserved + sent
   paid --> refunded: admin refund

@@ -115,7 +115,7 @@ More in [docs/architecture.md](docs/architecture.md) and the [ADRs](docs/adr/).
 | Bot | Python 3.12, aiogram 3, Redis FSM and throttling |
 | API | FastAPI, Uvicorn, pydantic v2 |
 | Data | PostgreSQL, SQLAlchemy 2 (async) and asyncpg, Alembic |
-| Jobs | APScheduler (separate worker process) |
+| Jobs | asyncio scheduler inside the bot process, Redis locks (ADR-0013) |
 | Mini App | React 18, Vite, TypeScript (strict), Tailwind CSS, TanStack Query, React Router, Framer Motion, i18next |
 | Quality | uv, ruff, mypy `--strict`, pytest, ESLint, Prettier, Vitest, pre-commit, GitHub Actions |
 | Runtime | systemd services behind OpenLiteSpeed (CyberPanel), no Docker |
@@ -162,12 +162,12 @@ backend/
     core/        settings, logging, i18n, emoji registry, security, DI container
     domain/      enums and value objects (Money, OrderId)
     db/          models, repositories, unit of work
-    services/    business use cases shared by bot, API and worker
+    services/    business use cases shared by bot and API
     payments/    PaymentProvider protocol + demo / payme / click
     delivery/    DeliveryProvider protocol + demo / stock
     bot/         aiogram routers, keyboards, middlewares, filters, states
     api/         FastAPI app, routers, schemas, initData auth
-    jobs/        scheduled jobs (worker)
+    jobs/        scheduler, jobs, database backup
     seed/        demo catalog
     cli.py       management commands
   migrations/    Alembic
@@ -202,7 +202,7 @@ backups and **how to switch to the client's bot token** (edit `.env` and restart
 - [x] **Phase 3:** API and user Mini App
 - [x] **Phase 3.5:** ordinary bot UX, premium emoji, Mini App redesign (light/dark)
 - [x] **Phase 4:** admin Mini App, admin bot features, notifications, broadcasts
-- [ ] **Phase 5:** jobs, hardening, test coverage, docs, deploy scripts
+- [x] **Phase 5:** jobs, hardening, test coverage, docs, deploy scripts
 - [ ] **Phase 6:** production deploy (webhook, menu button), `v1.0.0-demo`
 - [ ] **Stage 2:** real Payme and Click providers, automatic delivery via provider APIs
 

@@ -37,6 +37,18 @@ async def cmd_seed(c: Container, *, no_stock: bool) -> int:
     return 0
 
 
+async def cmd_backup(c: Container) -> int:
+    from pro_service.jobs.backup import BackupError, run_backup
+
+    try:
+        target = await run_backup(c.settings)
+    except BackupError as exc:
+        print(f"backup failed: {exc}")
+        return 1
+    print(f"backup written: {target}")
+    return 0
+
+
 async def cmd_create_admin(c: Container, *, user_id: int, role: str) -> int:
     async with c.uow() as uow:
         if await uow.users.get(user_id) is None:
@@ -159,6 +171,7 @@ def main(argv: list[str] | None = None) -> int:
     p_admin.add_argument("user_id", type=int)
     p_admin.add_argument("--role", choices=[r.value for r in AdminRole], default=AdminRole.ADMIN)
 
+    sub.add_parser("backup", help="dump the database now (pg_dump, with rotation)")
     p_emoji = sub.add_parser("emoji-check", help="verify custom emoji ids with Telegram")
     p_emoji.add_argument(
         "--send", type=int, action="append", default=[], help="chat id to send a showcase to"
@@ -171,6 +184,8 @@ def main(argv: list[str] | None = None) -> int:
         return asyncio.run(
             _with_container(lambda c: cmd_create_admin(c, user_id=args.user_id, role=args.role))
         )
+    if args.command == "backup":
+        return asyncio.run(_with_container(cmd_backup))
     if args.command == "emoji-check":
         return asyncio.run(_with_container(lambda c: cmd_emoji_check(c, send_to=args.send)))
     parser.print_help()

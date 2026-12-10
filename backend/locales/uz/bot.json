@@ -114,7 +114,8 @@
       "cancelled": "❌ Bekor qilingan",
       "refunded": "↩️ Qaytarilgan"
     },
-    "pay_btn": "To'lovga o'tish"
+    "pay_btn": "To'lovga o'tish",
+    "choose_again_btn": "Qayta tanlash"
   },
   "pay": {
     "title": "{icon} <b>TEST REJIMI</b> · {method}\n\nBuyurtma: <b>{order_id}</b>\nSumma: <b>{total}</b>\n\nBu sinov to'lovi — haqiqiy pul yechilmaydi.",
@@ -167,7 +168,11 @@
     "autorenew_toggle_on": "Avto-yangilashni yoqish: {name}",
     "autorenew_toggle_off": "Avto-yangilashni o'chirish: {name}",
     "autorenew_enabled": "🔁 Avto-yangilash yoqildi",
-    "autorenew_disabled": "Avto-yangilash o'chirildi"
+    "autorenew_disabled": "Avto-yangilash o'chirildi",
+    "renew_now_btn": "Hozir uzaytirish",
+    "reminder": "{icon} <b>{name}</b> obunangiz tugashiga <b>{days} kun</b> qoldi ({date}).\n\nUzilishsiz foydalanish uchun hozir uzaytiring — yangi muddat joriy muddat tugagach boshlanadi.",
+    "reminder_autorenew": "{icon} <b>{name}</b> obunangiz tugashiga <b>{days} kun</b> qoldi ({date}).\n\n🔁 Avto-uzaytirish yoqilgan: bitta tugma bilan to'lang — yangi muddat joriy muddat tugagach boshlanadi.",
+    "ended": "{icon} <b>{name}</b> obunangiz tugadi ({date}).\n\nDavom ettirish uchun uzaytiring."
   },
   "reviews": {
     "choose_service": "⭐ <b>Sharhlar</b>\n\nXizmatni tanlang — haqiqiy xaridorlarning fikrlari 👇",

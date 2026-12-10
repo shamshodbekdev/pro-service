@@ -48,6 +48,8 @@ from pro_service.core.config import BotMode, Settings, get_settings
 from pro_service.core.container import Container
 from pro_service.core.logging import get_logger, setup_logging
 from pro_service.domain.enums import AdminRole, Language
+from pro_service.jobs.scheduler import Scheduler
+from pro_service.jobs.tasks import build_jobs
 from pro_service.services.registry import Services
 
 log = get_logger(__name__)
@@ -171,6 +173,11 @@ async def main() -> None:
     log.info("bot.starting", username=me.username, mode=settings.bot_mode.value)
     await configure_bot(bot, services)
     broadcaster = asyncio.create_task(Broadcaster(bot, services, notifier).run_forever())
+    scheduler = asyncio.create_task(
+        Scheduler(
+            container.redis, build_jobs(services, notifier), on_error=notifier.on_error
+        ).run_forever()
+    )
     try:
         if settings.bot_mode is BotMode.WEBHOOK:
             await _run_webhook(bot, dp, settings)
@@ -178,9 +185,10 @@ async def main() -> None:
             await bot.delete_webhook(drop_pending_updates=False)
             await dp.start_polling(bot, allowed_updates=dp.resolve_used_update_types())
     finally:
-        broadcaster.cancel()
-        with contextlib.suppress(asyncio.CancelledError):
-            await broadcaster
+        for task in (broadcaster, scheduler):
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
         await bot.session.close()
         await container.close()
 

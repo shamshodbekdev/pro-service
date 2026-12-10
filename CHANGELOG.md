@@ -6,6 +6,29 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-10
+
+### Added
+- Scheduled jobs in the bot process (ADR-0013), each under a Redis lock. A failure is
+  reported to super admins.
+  - Unpaid orders expire after 15 minutes: stock is released and the order's pay buttons
+    become «Choose again».
+  - Subscription reminders 3 days and 1 day before the end, with one-tap «Renew now».
+    The text mentions auto-renew when it is on.
+  - Ended subscriptions are marked expired and the user is told. A renewed period ends
+    silently.
+  - Daily `pg_dump` backup at 03:30 Tashkent with rotation (`BACKUP_KEEP_DAYS`).
+    `pro-service backup` runs one by hand.
+- `deploy/deploy.sh`: one-command update (locked dependencies, backup, migrations, seed,
+  Mini App, restart, health check). `make deploy` and `make backup`.
+- `docs/operations.md`: services, jobs, backups and restore, common tasks, limits.
+
+### Security
+- Failed Mini App logins are limited to 30 per minute per IP address. `X-Forwarded-For`
+  is trusted only from the local proxy.
+- API responses carry `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer`.
+- CI fails below 80% backend test coverage (currently 85%).
+
 ## [0.4.1] - 2026-12-10
 
 ### Changed

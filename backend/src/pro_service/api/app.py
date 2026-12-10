@@ -88,6 +88,8 @@ def create_app(
         elapsed = round((time.perf_counter() - started) * 1000, 1)
         response.headers["x-request-id"] = request_id
         response.headers["cache-control"] = response.headers.get("cache-control", "no-store")
+        response.headers["x-content-type-options"] = "nosniff"
+        response.headers["referrer-policy"] = "no-referrer"
         if request.url.path != "/api/health":
             log.info(
                 "api.request",
