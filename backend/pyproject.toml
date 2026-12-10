@@ -1,6 +1,6 @@
 [project]
 name = "pro-service"
-version = "0.4.1"
+version = "0.5.0"
 description = "Pro Service: Telegram bot and Mini App for selling digital subscriptions"
 license = { text = "Proprietary" }
 requires-python = ">=3.12,<3.13"
@@ -101,6 +101,7 @@ concurrency = ["greenlet", "thread"]
 omit = ["src/pro_service/seed/data.py", "src/pro_service/*/__main__.py"]
 
 [tool.coverage.report]
+fail_under = 80
 show_missing = true
 skip_covered = true
 exclude_lines = ["pragma: no cover", "if TYPE_CHECKING:", "raise NotImplementedError", "\\.\\.\\."]

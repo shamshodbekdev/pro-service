@@ -60,15 +60,28 @@ async def rate_limit(services: Services, key: str, *, limit: int, window: int) -
         raise RateLimitedError()
 
 
+LOOPBACK = {"127.0.0.1", "::1"}
+
+
+def client_ip(request: Request) -> str:
+    """The caller's address. ``X-Forwarded-For`` is trusted only from the local reverse
+    proxy (OpenLiteSpeed on the same host); anyone else could forge it."""
+    host = request.client.host if request.client else "-"
+    forwarded = request.headers.get("x-forwarded-for")
+    if host in LOOPBACK and forwarded:
+        return forwarded.split(",")[0].strip() or host
+    return host
+
+
 async def get_principal(
     request: Request,
     services: ServicesDep,
     authorization: Annotated[str | None, Header()] = None,
 ) -> Principal:
     """Every request is authenticated with Telegram ``initData`` (never trust client ids)."""
+    settings = services.container.settings
     if not authorization or not authorization.lower().startswith("tma "):
         raise AuthError("unauthorized")
-    settings = services.container.settings
     try:
         data = validate_init_data(
             authorization[4:].strip(),
@@ -77,6 +90,8 @@ async def get_principal(
         )
     except AuthError as exc:  # the precise reason is for logs only
         log.info("api.auth_rejected", reason=exc.code)
+        # Forged or replayed initData: slow down guessing from one address.
+        await rate_limit(services, f"authfail:{client_ip(request)}", limit=30, window=60)
         raise AuthError("unauthorized") from None
     await rate_limit(services, f"u:{data.user.id}", limit=120, window=60)
     user = await services.accounts.get(data.user.id)

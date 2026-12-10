@@ -119,6 +119,19 @@ async def test_health_and_config(api: Api) -> None:
     assert body["payment_methods"] == ["payme", "click"]
 
 
+async def test_failed_logins_are_limited_per_address(api: Api) -> None:
+    bad = {"Authorization": "tma auth_date=1&hash=deadbeef", "X-Forwarded-For": "203.0.113.9"}
+    codes = [(await api.client.get("/api/v1/me", headers=bad)).status_code for _ in range(31)]
+    assert codes[:30] == [401] * 30 and codes[30] == 429
+    other = {**bad, "X-Forwarded-For": "198.51.100.7"}
+    r = await api.client.get("/api/v1/me", headers=other)
+    assert r.status_code == 401
+    assert r.headers["x-content-type-options"] == "nosniff"
+    assert r.headers["referrer-policy"] == "no-referrer"
+    # A valid user is never affected by someone else's failures.
+    assert (await api.get("/api/v1/me", 321)).status_code == 200
+
+
 async def test_auth_is_required_and_validated(api: Api) -> None:
     assert (await api.get("/api/v1/me")).status_code == 401
     bad = {"Authorization": "tma auth_date=1&hash=deadbeef"}
