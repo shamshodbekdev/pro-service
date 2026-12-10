@@ -158,6 +158,37 @@ async def cmd_emoji_check(c: Container, *, send_to: list[int]) -> int:
     return 1 if missing else 0
 
 
+def mask_webhook_url(url: str) -> str:
+    """Hide the secret part of the webhook path: ``https://host/tg-abcd…`` → ``/tg-ab***``."""
+    head, sep, tail = url.partition("/tg-")
+    return f"{head}{sep}{tail[:2]}***" if sep and tail else url
+
+
+async def cmd_bot_status() -> int:
+    """Show what Telegram has registered for this bot: identity, webhook, menu button."""
+    from aiogram import Bot
+
+    settings = get_settings()
+    bot = Bot(settings.bot_token.get_secret_value())
+    try:
+        me = await bot.get_me()
+        info = await bot.get_webhook_info()
+        menu = await bot.get_chat_menu_button()
+    finally:
+        await bot.session.close()
+    expected = settings.webhook_url if settings.bot_mode.value == "webhook" else ""
+    print(f"bot:          @{me.username} (id {me.id})")
+    print(f"mode:         {settings.bot_mode.value}")
+    print(f"webhook:      {mask_webhook_url(info.url) or '(none: polling)'}")
+    print(f"matches env:  {'yes' if info.url == expected else 'NO'}")
+    print(f"pending:      {info.pending_update_count}")
+    if info.last_error_message:
+        print(f"last error:   {info.last_error_message} (at {info.last_error_date})")
+    web_app = getattr(menu, "web_app", None)
+    print(f"menu button:  {menu.type}" + (f" -> {web_app.url}" if web_app else ""))
+    return 0 if info.url == expected else 1
+
+
 def main(argv: list[str] | None = None) -> int:
     settings = get_settings()
     setup_logging(settings.log_level, json=False)
@@ -172,6 +203,7 @@ def main(argv: list[str] | None = None) -> int:
     p_admin.add_argument("--role", choices=[r.value for r in AdminRole], default=AdminRole.ADMIN)
 
     sub.add_parser("backup", help="dump the database now (pg_dump, with rotation)")
+    sub.add_parser("bot-status", help="show the webhook and menu button Telegram has on record")
     p_emoji = sub.add_parser("emoji-check", help="verify custom emoji ids with Telegram")
     p_emoji.add_argument(
         "--send", type=int, action="append", default=[], help="chat id to send a showcase to"
@@ -186,6 +218,8 @@ def main(argv: list[str] | None = None) -> int:
         )
     if args.command == "backup":
         return asyncio.run(_with_container(cmd_backup))
+    if args.command == "bot-status":
+        return asyncio.run(cmd_bot_status())
     if args.command == "emoji-check":
         return asyncio.run(_with_container(lambda c: cmd_emoji_check(c, send_to=args.send)))
     parser.print_help()

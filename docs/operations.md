@@ -56,7 +56,30 @@ survive losing the disk.
 | Update to the latest `main` | `git pull && deploy/deploy.sh <docroot> <site-user>` |
 | Grant an admin role | Admin panel → Users → user → Role (super admins only), or `pro-service create-admin` |
 | Check premium emoji | `pro-service emoji-check --send <telegram-id>` |
-| Switch to live payments (Stage 2) | `PAYMENT_MODE=live` plus provider keys in `.env`, then restart |
+| What Telegram has registered (webhook, queue, last error, menu button) | `pro-service bot-status` |
+| Public smoke test | `deploy/smoke.sh https://<DOMAIN>` |
+| Live payments | Stage 2: Payme and Click are placeholders, so `PAYMENT_MODE=live` is refused at start |
+
+## Handing over to the client's bot
+
+Everything that depends on the bot is configured from `.env` on start. To move the shop
+to another bot:
+
+1. Create the bot with @BotFather. Do not set a webhook or menu button there; the bot
+   does both.
+2. In `.env`, change `BOT_TOKEN`, and `SUPER_ADMIN_IDS` if the owners change. Keep
+   `WEBHOOK_PATH_SECRET` and `WEBHOOK_SECRET_TOKEN`, or generate new ones with
+   `python3 -c "import secrets; print(secrets.token_urlsafe(32))"`.
+3. `systemctl restart pro-service-bot pro-service-api`. The API restart matters: it
+   checks Mini App `initData` with the token.
+4. `pro-service bot-status` must show the new bot, `matches env: yes`, and the
+   `web_app` menu button.
+5. In @BotFather, optionally set the bot picture, and the Mini App domain under
+   *Bot Settings → Configure Mini App* if you want a direct `t.me/<bot>/app` link.
+
+Users, orders and subscriptions stay in the database. Users of the old bot must open the
+new one and press Start before it can message them.
+
 
 ## Limits and protection
 

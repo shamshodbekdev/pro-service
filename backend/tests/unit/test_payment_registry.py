@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import pytest
 from pydantic import SecretStr
+from pydantic import ValidationError as PydanticValidationError
 
 from pro_service.core.config import PaymentMode, Settings
 from pro_service.core.exceptions import ValidationError
@@ -10,15 +11,24 @@ from pro_service.payments.registry import PaymentRegistry
 
 
 def _registry(mode: PaymentMode) -> PaymentRegistry:
-    return PaymentRegistry(
-        Settings(
-            bot_token=SecretStr("1:x"),
-            database_url=SecretStr("postgresql+asyncpg://u:p@127.0.0.1/db"),
-            stock_encryption_key=SecretStr("k" * 44),
-            payment_mode=mode,
-            _env_file=None,  # type: ignore[call-arg]
-        )
+    # model_copy skips validation: live settings are refused until Stage 2 ships providers,
+    # but the registry's routing is tested ahead of that.
+    return PaymentRegistry(_settings().model_copy(update={"payment_mode": mode}))
+
+
+def _settings(**overrides: object) -> Settings:
+    return Settings(
+        bot_token=SecretStr("1:x"),
+        database_url=SecretStr("postgresql+asyncpg://u:p@127.0.0.1/db"),
+        stock_encryption_key=SecretStr("k" * 44),
+        _env_file=None,  # type: ignore[call-arg]
+        **overrides,  # type: ignore[arg-type]
     )
+
+
+def test_live_mode_is_refused_until_providers_exist() -> None:
+    with pytest.raises(PydanticValidationError, match="Stage 2"):
+        _settings(payment_mode=PaymentMode.LIVE)
 
 
 def test_demo_environment_always_wins() -> None:
