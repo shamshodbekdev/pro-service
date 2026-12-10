@@ -1,6 +1,6 @@
 [project]
 name = "pro-service"
-version = "0.5.0"
+version = "0.5.1"
 description = "Pro Service: Telegram bot and Mini App for selling digital subscriptions"
 license = { text = "Proprietary" }
 requires-python = ">=3.12,<3.13"
