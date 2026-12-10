@@ -21,6 +21,19 @@ const PAGES = [
   ["referral", "/referral"],
   ["support", "/support"],
 ];
+const ADMIN_PAGES = [
+  ["admin-dashboard", "/admin"],
+  ["admin-orders", "/admin/orders"],
+  ["admin-order", "/admin/orders/1"],
+  ["admin-products", "/admin/products"],
+  ["admin-product", "/admin/products/12"],
+  ["admin-users", "/admin/users"],
+  ["admin-tickets", "/admin/tickets"],
+  ["admin-reviews", "/admin/reviews"],
+  ["admin-broadcast", "/admin/broadcast"],
+  ["admin-settings", "/admin/settings"],
+];
+const ONLY = process.env.ONLY; // "user" | "admin"
 
 function telegramStub({ initData, scheme }) {
   const noop = () => {};
@@ -71,7 +84,8 @@ for (const theme of THEMES) {
     const page = await ctx.newPage();
     page.on("pageerror", (e) => errors.push(`${width}/${theme}: ${e.message}`));
     page.on("console", (m) => m.type() === "error" && errors.push(`${width}/${theme}: ${m.text()}`));
-    for (const [name, url] of PAGES) {
+    const pages = [...(ONLY === "admin" ? [] : PAGES), ...(ONLY === "user" ? [] : width === 390 ? ADMIN_PAGES : [])];
+    for (const [name, url] of pages) {
       await page.goto(base + url);
       await page.waitForLoadState("networkidle");
       await page.waitForTimeout(700);
@@ -79,6 +93,21 @@ for (const theme of THEMES) {
       if (overflow) errors.push(`${width}/${theme}/${name}: horizontal overflow`);
       await page.screenshot({ path: path.join(out, `${name}-${width}-${theme}.png`) });
     }
+    await ctx.close();
+  }
+}
+// Admin sidebar on a desktop-sized window.
+if (ONLY !== "user") {
+  for (const theme of THEMES) {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 }, colorScheme: theme });
+    await ctx.addInitScript(telegramStub, { initData, scheme: theme });
+    await ctx.route(/telegram\.org/, (r) => r.fulfill({ status: 200, contentType: "text/javascript", body: "" }));
+    const page = await ctx.newPage();
+    page.on("pageerror", (e) => errors.push(`desktop/${theme}: ${e.message}`));
+    await page.goto(base + "/admin");
+    await page.waitForLoadState("networkidle");
+    await page.waitForTimeout(700);
+    await page.screenshot({ path: path.join(out, `admin-dashboard-1280-${theme}.png`) });
     await ctx.close();
   }
 }

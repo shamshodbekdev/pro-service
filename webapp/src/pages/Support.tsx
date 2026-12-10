@@ -72,7 +72,9 @@ export function SupportPage() {
                 {m.sender === "admin" && (
                   <p className="mb-0.5 text-xs font-semibold text-accent-2">{t("support.admin")}</p>
                 )}
-                <p className="whitespace-pre-wrap">{m.text ?? (m.has_media ? t("support.attachment") : "")}</p>
+                <p className="whitespace-pre-wrap">
+                  {m.text ?? (m.has_media ? t("support.attachment") : "")}
+                </p>
                 <p
                   className={clsx(
                     "mt-1 text-right text-[10px]",

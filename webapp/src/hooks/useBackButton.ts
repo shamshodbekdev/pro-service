@@ -14,7 +14,7 @@ export function useTelegramBackButton() {
     if (!button) return;
     const onBack = () => {
       if (window.history.length > 1) router.history.back();
-      else void router.navigate({ to: "/" });
+      else void router.navigate({ to: pathname.startsWith("/admin/") ? "/admin" : "/" });
     };
     if (ROOTS.has(pathname)) button.hide();
     else button.show();

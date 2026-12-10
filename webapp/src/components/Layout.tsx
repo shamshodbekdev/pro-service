@@ -20,6 +20,7 @@ export function Layout() {
   useTelegramBackButton();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const showTabs = TAB_PATHS.has(pathname);
+  if (pathname === "/admin" || pathname.startsWith("/admin/")) return <Outlet />;
   return (
     <div className="mx-auto min-h-screen max-w-xl">
       <main
