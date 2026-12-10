@@ -6,6 +6,22 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-10
+
+### Changed
+- `/start` sends one message: the greeting with the reply keyboard, pointing to the
+  chat's menu button that opens the shop. A message can't carry both a reply keyboard
+  and inline buttons, and a Mini App opened from a reply-keyboard button gets no
+  `initData`, so the separate "Main menu" message and inline shop button are gone.
+- Premium emoji, checked frame by frame: a line-style house for Home, a phone handset,
+  a receipt for purchase history, a briefcase for "my subscriptions" (stock keeps the
+  box), a stopwatch for the payment timer, flying banknotes for money, a ⚠ triangle for
+  warnings, straight arrows for next/previous, a coupon for promo codes, and an
+  hourglass that doesn't flip edge-on. Emoji that rotate into an unreadable shape are
+  avoided.
+- The seeder moves database rows that still hold a replaced default emoji to the new
+  one. Entries edited by an admin are kept.
+
 ## [0.4.0] - 2026-12-10
 
 ### Added

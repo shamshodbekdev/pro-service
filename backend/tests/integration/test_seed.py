@@ -68,3 +68,50 @@ async def test_seed_fills_emoji_ids_without_overwriting_admin_edits(
         ).scalar_one()
         ai = (await s.execute(select(Category).where(Category.slug == "ai"))).scalar_one()
         assert (wave.custom_emoji_id, ai.custom_emoji_id) == ("111", "222")
+
+
+async def test_seed_moves_superseded_defaults_but_keeps_admin_edits(
+    uow_factory: UowFactory, secret_box: SecretBox
+) -> None:
+    from pro_service.core.emoji import DEFAULT_EMOJI
+    from pro_service.core.emoji_packs import SUPERSEDED
+    from pro_service.db.models import EmojiEntry
+
+    async with uow_factory() as uow:
+        await seed(uow, secret_box, with_stock=False)
+    async with uow_factory() as uow:
+        rows = {e.key: e for e in (await uow.session.execute(select(EmojiEntry))).scalars()}
+        # As an earlier release seeded it, and one entry an admin changed.
+        old_id, old_fallback = SUPERSEDED["shop.mine"]
+        rows["shop.mine"].custom_emoji_id, rows["shop.mine"].fallback = old_id, old_fallback
+        rows["nav.home"].custom_emoji_id = "999"
+        await uow.commit()
+    async with uow_factory() as uow:
+        await seed(uow, secret_box, with_stock=False)
+    async with uow_factory() as uow:
+        rows = {e.key: e for e in (await uow.session.execute(select(EmojiEntry))).scalars()}
+        mine = DEFAULT_EMOJI["shop.mine"]
+        assert (rows["shop.mine"].custom_emoji_id, rows["shop.mine"].fallback) == (
+            mine.custom_emoji_id,
+            mine.fallback,
+        )
+        assert rows["nav.home"].custom_emoji_id == "999"
+
+
+def test_registry_has_no_unintended_duplicate_emoji() -> None:
+    """Different meanings get different images (a few deliberate pairs share one)."""
+    from collections import defaultdict
+
+    from pro_service.core.emoji import DEFAULT_EMOJI
+
+    by_id: dict[str, set[str]] = defaultdict(set)
+    for key, d in DEFAULT_EMOJI.items():
+        if d.custom_emoji_id:
+            by_id[d.custom_emoji_id].add(key)
+    shared = {frozenset(keys) for keys in by_id.values() if len(keys) > 1}
+    allowed = {
+        frozenset({"menu.expiry", "status.wait"}),
+        frozenset({"menu.reviews", "misc.star"}),
+        frozenset({"shop.duration", "misc.calendar"}),
+    }
+    assert shared <= allowed, shared - allowed

@@ -31,7 +31,8 @@
     "webapp": "Open store",
     "placeholder": "Choose a section",
     "welcome": "{icon} <b>{brand}</b>\n\n{text}",
-    "home_hint": "🏠 Main menu"
+    "home_hint": "🏠 Main menu",
+    "shop_hint": "{icon} Tap the <b>{button}</b> button below to open the shop."
   },
   "common": {
     "back": "Back",

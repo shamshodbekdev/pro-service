@@ -31,7 +31,8 @@
     "webapp": "Do'konni ochish",
     "placeholder": "Bo'limni tanlang",
     "welcome": "{icon} <b>{brand}</b>\n\n{text}",
-    "home_hint": "🏠 Asosiy menyu"
+    "home_hint": "🏠 Asosiy menyu",
+    "shop_hint": "{icon} Do'konni ochish uchun pastdagi <b>{button}</b> tugmasini bosing."
   },
   "common": {
     "back": "Orqaga",

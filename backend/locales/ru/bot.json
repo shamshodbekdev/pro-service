@@ -31,7 +31,8 @@
     "webapp": "Открыть магазин",
     "placeholder": "Выберите раздел",
     "welcome": "{icon} <b>{brand}</b>\n\n{text}",
-    "home_hint": "🏠 Главное меню"
+    "home_hint": "🏠 Главное меню",
+    "shop_hint": "{icon} Чтобы открыть магазин, нажмите кнопку <b>{button}</b> внизу."
   },
   "common": {
     "back": "Назад",
