@@ -1,25 +1,17 @@
-import { createRootRoute, createRoute, createRouter, redirect } from "@tanstack/react-router";
+import {
+  createRootRoute,
+  createRoute,
+  createRouter,
+  lazyRouteComponent,
+  redirect,
+  type RouteComponent,
+} from "@tanstack/react-router";
 import { Compass } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { AdminLayout } from "@/admin/AdminLayout";
-import { BroadcastPage } from "@/admin/pages/Broadcast";
-import { DashboardPage } from "@/admin/pages/Dashboard";
-import {
-  ReviewsAdminPage,
-  TicketChatPage,
-  TicketsPage,
-  type StatusSearch,
-} from "@/admin/pages/Inbox";
-import { BannersPage, PromosPage } from "@/admin/pages/Marketing";
-import {
-  OrderDetailPage,
-  OrdersPage as AdminOrdersPage,
-  type OrdersSearch,
-} from "@/admin/pages/Orders";
-import { ProductEditPage, ProductsPage } from "@/admin/pages/Products";
-import { AdminsPage, AuditPage, SettingsPage } from "@/admin/pages/System";
-import { UserDetailPage, UsersPage, type UsersSearch } from "@/admin/pages/Users";
+import type { StatusSearch } from "@/admin/pages/Inbox";
+import type { OrdersSearch } from "@/admin/pages/Orders";
+import type { UsersSearch } from "@/admin/pages/Users";
 import { RequireRegistered } from "@/components/Gate";
 import { Layout } from "@/components/Layout";
 import { Empty } from "@/components/ui";
@@ -125,6 +117,31 @@ const reviewsRoute = route("/reviews", ReviewsPage);
 const supportRoute = route("/support", registered(SupportPage));
 
 // ----------------------------------------------------------------- admin
+// The admin panel is its own chunk: customers never download it.
+
+const AdminLayout = lazyRouteComponent(() => import("@/admin/AdminLayout"), "AdminLayout");
+const orders = () => import("@/admin/pages/Orders");
+const products = () => import("@/admin/pages/Products");
+const users = () => import("@/admin/pages/Users");
+const inbox = () => import("@/admin/pages/Inbox");
+const marketing = () => import("@/admin/pages/Marketing");
+const system = () => import("@/admin/pages/System");
+const DashboardPage = lazyRouteComponent(() => import("@/admin/pages/Dashboard"), "DashboardPage");
+const BroadcastPage = lazyRouteComponent(() => import("@/admin/pages/Broadcast"), "BroadcastPage");
+const AdminOrdersPage = lazyRouteComponent(orders, "OrdersPage");
+const OrderDetailPage = lazyRouteComponent(orders, "OrderDetailPage");
+const ProductsPage = lazyRouteComponent(products, "ProductsPage");
+const ProductEditPage = lazyRouteComponent(products, "ProductEditPage");
+const UsersPage = lazyRouteComponent(users, "UsersPage");
+const UserDetailPage = lazyRouteComponent(users, "UserDetailPage");
+const ReviewsAdminPage = lazyRouteComponent(inbox, "ReviewsAdminPage");
+const TicketsPage = lazyRouteComponent(inbox, "TicketsPage");
+const TicketChatPage = lazyRouteComponent(inbox, "TicketChatPage");
+const PromosPage = lazyRouteComponent(marketing, "PromosPage");
+const BannersPage = lazyRouteComponent(marketing, "BannersPage");
+const SettingsPage = lazyRouteComponent(system, "SettingsPage");
+const AdminsPage = lazyRouteComponent(system, "AdminsPage");
+const AuditPage = lazyRouteComponent(system, "AuditPage");
 
 const str = (v: unknown) => (typeof v === "string" && v ? v.slice(0, 64) : undefined);
 const num = (v: unknown) => (typeof v === "number" && v > 0 ? Math.floor(v) : undefined);
@@ -134,7 +151,7 @@ const adminRoute = createRoute({
   path: "/admin",
   component: AdminLayout,
 });
-const adminChild = <P extends string>(path: P, component: () => React.JSX.Element) =>
+const adminChild = <P extends string>(path: P, component: RouteComponent) =>
   createRoute({ getParentRoute: () => adminRoute, path, component });
 
 const adminDashboard = adminChild("/", DashboardPage);
