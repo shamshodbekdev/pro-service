@@ -75,7 +75,9 @@ class Scheduler:
         started = self.clock()
         try:
             result = await job.fn()
-            log.info(
+            # Runs that did something are worth a line; idle runs only at debug level.
+            emit = log.info if result else log.debug
+            emit(
                 "job.done",
                 job=job.name,
                 ms=round((self.clock() - started).total_seconds() * 1000),

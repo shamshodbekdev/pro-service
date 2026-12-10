@@ -6,6 +6,14 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-10
+
+### Changed
+- The admin panel loads as separate chunks, so customers never download it. React and the
+  other libraries are split into long-cached chunks. The app chunk went from 632 KB to
+  118 KB.
+- Scheduled jobs log a line only when they did something (idle runs at debug level).
+
 ## [0.5.0] - 2026-12-10
 
 ### Added
