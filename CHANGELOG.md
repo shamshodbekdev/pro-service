@@ -6,6 +6,26 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-10
+
+### Added
+- Admin panel in the Mini App (`/admin`): dashboard with a 14-day revenue chart, top
+  products, low-stock list and "needs attention" counters; orders with search, filters,
+  cancel, refund, manual delivery and notes; products with editing, creation and stock
+  upload; users with ban and points; promo codes; banners; review moderation; support
+  tickets with chat; broadcasts with audience selection, progress and stop; runtime
+  settings, categories and the emoji registry; admins and audit log for super admins.
+  The sidebar becomes a drawer on phones, and light/dark is shared with the shop.
+- Admin API `/api/v1/admin/*` with role checks (support < admin < super admin) and an
+  audit trail (ADR-0012).
+- Broadcaster in the bot process: resumable, rate-limited, reports to the creator.
+- `/admin` bot command with a live summary and buttons into the panel. Staff see an
+  "Admin panel" entry in Profile.
+- Admin screenshots in `docs/screenshots/` (390 px, both themes, plus 1280 px).
+
+### Fixed
+- Grid cards no longer overflow on narrow screens when names are long.
+
 ## [0.3.5] - 2026-12-10
 
 ### Changed

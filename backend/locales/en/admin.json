@@ -14,6 +14,11 @@
     "review_approve": "Approve",
     "review_reject": "Reject",
     "review_done": "Review status: {status}",
-    "error": "🚨 <b>Error</b>: <code>{error}</code>\n{context}"
+    "error": "🚨 <b>Error</b>: <code>{error}</code>\n{context}",
+    "panel": "📊 <b>Admin panel</b>\n\n💵 Today: <b>{revenue_today}</b> · {orders_today} order(s)\n📅 30 days: <b>{revenue_month}</b> · {orders_month}\n👥 Users: {users_total} (+{users_today} today)\n\n⏳ Awaiting payment: {pending}\n❗️ Manual delivery: {manual}\n💬 Open tickets: {tickets}\n⭐ Reviews to moderate: {reviews}",
+    "open_panel": "Open admin panel",
+    "open_orders": "Orders",
+    "open_tickets": "Tickets",
+    "broadcast_done": "📣 Broadcast #{id} finished.\n✅ Sent: {sent}\n🚫 Blocked: {blocked}\n⚠️ Failed: {failed}"
   }
 }

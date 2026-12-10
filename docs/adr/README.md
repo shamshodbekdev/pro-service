@@ -16,3 +16,4 @@ Each ADR is immutable once accepted; a change of mind is a new ADR that supersed
 | [0009](0009-bot-navigation-ux.md) | Bot navigation: edit in place, one live screen | Partly superseded by 0011 |
 | [0010](0010-mini-app-architecture.md) | Mini App: initData auth, server-side localization, static SPA | Accepted |
 | [0011](0011-premium-emoji-and-ordinary-bot-ux.md) | Ordinary bot behaviour, premium emoji, Mini App design system | Accepted |
+| [0012](0012-admin-panel-and-broadcasts.md) | Admin panel, audited admin API, broadcasts in the bot process | Accepted |

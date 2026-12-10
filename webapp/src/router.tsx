@@ -2,6 +2,24 @@ import { createRootRoute, createRoute, createRouter, redirect } from "@tanstack/
 import { Compass } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import { AdminLayout } from "@/admin/AdminLayout";
+import { BroadcastPage } from "@/admin/pages/Broadcast";
+import { DashboardPage } from "@/admin/pages/Dashboard";
+import {
+  ReviewsAdminPage,
+  TicketChatPage,
+  TicketsPage,
+  type StatusSearch,
+} from "@/admin/pages/Inbox";
+import { BannersPage, PromosPage } from "@/admin/pages/Marketing";
+import {
+  OrderDetailPage,
+  OrdersPage as AdminOrdersPage,
+  type OrdersSearch,
+} from "@/admin/pages/Orders";
+import { ProductEditPage, ProductsPage } from "@/admin/pages/Products";
+import { AdminsPage, AuditPage, SettingsPage } from "@/admin/pages/System";
+import { UserDetailPage, UsersPage, type UsersSearch } from "@/admin/pages/Users";
 import { RequireRegistered } from "@/components/Gate";
 import { Layout } from "@/components/Layout";
 import { Empty } from "@/components/ui";
@@ -106,7 +124,121 @@ const referralRoute = route("/referral", registered(ReferralPage));
 const reviewsRoute = route("/reviews", ReviewsPage);
 const supportRoute = route("/support", registered(SupportPage));
 
+// ----------------------------------------------------------------- admin
+
+const str = (v: unknown) => (typeof v === "string" && v ? v.slice(0, 64) : undefined);
+const num = (v: unknown) => (typeof v === "number" && v > 0 ? Math.floor(v) : undefined);
+
+const adminRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/admin",
+  component: AdminLayout,
+});
+const adminChild = <P extends string>(path: P, component: () => React.JSX.Element) =>
+  createRoute({ getParentRoute: () => adminRoute, path, component });
+
+const adminDashboard = adminChild("/", DashboardPage);
+const adminOrders = createRoute({
+  getParentRoute: () => adminRoute,
+  path: "/orders",
+  validateSearch: (s: Record<string, unknown>): OrdersSearch => ({
+    status: str(s.status),
+    q: typeof s.q === "number" ? String(s.q) : str(s.q),
+    page: num(s.page),
+  }),
+  component: function AdminOrders() {
+    return <AdminOrdersPage search={adminOrders.useSearch()} />;
+  },
+});
+const adminOrder = createRoute({
+  getParentRoute: () => adminRoute,
+  path: "/orders/$orderId",
+  component: function AdminOrder() {
+    const { orderId } = adminOrder.useParams();
+    return <OrderDetailPage key={orderId} orderId={Number(orderId)} />;
+  },
+});
+const adminProducts = adminChild("/products", ProductsPage);
+const adminProductNew = adminChild("/products/new", () => <ProductEditPage productId={null} />);
+const adminProduct = createRoute({
+  getParentRoute: () => adminRoute,
+  path: "/products/$productId",
+  component: function AdminProduct() {
+    const { productId } = adminProduct.useParams();
+    return <ProductEditPage key={productId} productId={Number(productId)} />;
+  },
+});
+const adminUsers = createRoute({
+  getParentRoute: () => adminRoute,
+  path: "/users",
+  validateSearch: (s: Record<string, unknown>): UsersSearch => ({
+    q: typeof s.q === "number" ? String(s.q) : str(s.q),
+    banned: s.banned === true ? true : undefined,
+    page: num(s.page),
+  }),
+  component: function AdminUsers() {
+    return <UsersPage search={adminUsers.useSearch()} />;
+  },
+});
+const adminUser = createRoute({
+  getParentRoute: () => adminRoute,
+  path: "/users/$userId",
+  component: function AdminUser() {
+    const { userId } = adminUser.useParams();
+    return <UserDetailPage key={userId} userId={Number(userId)} />;
+  },
+});
+const statusSearch = (s: Record<string, unknown>): StatusSearch => ({
+  status: str(s.status),
+  page: num(s.page),
+});
+const adminReviews = createRoute({
+  getParentRoute: () => adminRoute,
+  path: "/reviews",
+  validateSearch: statusSearch,
+  component: function AdminReviews() {
+    return <ReviewsAdminPage search={adminReviews.useSearch()} />;
+  },
+});
+const adminTickets = createRoute({
+  getParentRoute: () => adminRoute,
+  path: "/tickets",
+  validateSearch: statusSearch,
+  component: function AdminTickets() {
+    return <TicketsPage search={adminTickets.useSearch()} />;
+  },
+});
+const adminTicket = createRoute({
+  getParentRoute: () => adminRoute,
+  path: "/tickets/$ticketId",
+  component: function AdminTicket() {
+    const { ticketId } = adminTicket.useParams();
+    return <TicketChatPage key={ticketId} ticketId={Number(ticketId)} />;
+  },
+});
+
+const adminTree = adminRoute.addChildren([
+  adminDashboard,
+  adminOrders,
+  adminOrder,
+  adminProducts,
+  adminProductNew,
+  adminProduct,
+  adminUsers,
+  adminUser,
+  adminReviews,
+  adminTickets,
+  adminTicket,
+  adminChild("/promos", PromosPage),
+  adminChild("/banners", BannersPage),
+  adminChild("/broadcast", BroadcastPage),
+  adminChild("/settings", SettingsPage),
+  adminChild("/admins", AdminsPage),
+  adminChild("/audit", AuditPage),
+]);
+
 export const routeTree = rootRoute.addChildren([
+  adminTree,
   homeRoute,
   catalogRoute,
   categoryRoute,

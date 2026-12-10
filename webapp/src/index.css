@@ -99,3 +99,8 @@ body {
     transform: translateX(100%);
   }
 }
+
+/* Grid items may shrink below their content (long names truncate instead of overflowing). */
+.grid > * {
+  min-width: 0;
+}

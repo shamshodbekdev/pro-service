@@ -21,6 +21,7 @@ from aiogram.types import (
 from aiogram.webhook.aiohttp_server import SimpleRequestHandler, setup_application
 from aiohttp import web
 
+from pro_service.bot.broadcaster import Broadcaster
 from pro_service.bot.middlewares.callback_answer import (
     CallbackAnswerMiddleware,
     install_answer_tracker,
@@ -30,6 +31,7 @@ from pro_service.bot.middlewares.gate import GateMiddleware
 from pro_service.bot.middlewares.throttling import ThrottlingMiddleware
 from pro_service.bot.notifier import Notifier
 from pro_service.bot.routers import errors
+from pro_service.bot.routers.admin import panel as admin_panel
 from pro_service.bot.routers.admin import support as admin_support
 from pro_service.bot.routers.user import (
     catalog,
@@ -81,6 +83,7 @@ def build_dispatcher(
     dp.include_router(errors.router)
     dp.include_router(start.router)
     dp.include_router(admin_support.router)
+    dp.include_router(admin_panel.router)
 
     main = Router(name="main")
     main.message.middleware(GateMiddleware())
@@ -167,6 +170,7 @@ async def main() -> None:
     me = await bot.me()
     log.info("bot.starting", username=me.username, mode=settings.bot_mode.value)
     await configure_bot(bot, services)
+    broadcaster = asyncio.create_task(Broadcaster(bot, services, notifier).run_forever())
     try:
         if settings.bot_mode is BotMode.WEBHOOK:
             await _run_webhook(bot, dp, settings)
@@ -174,6 +178,9 @@ async def main() -> None:
             await bot.delete_webhook(drop_pending_updates=False)
             await dp.start_polling(bot, allowed_updates=dp.resolve_used_update_types())
     finally:
+        broadcaster.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await broadcaster
         await bot.session.close()
         await container.close()
 

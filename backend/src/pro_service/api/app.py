@@ -17,7 +17,7 @@ from fastapi.staticfiles import StaticFiles
 
 from pro_service import __version__
 from pro_service.api.errors import install_error_handlers
-from pro_service.api.routers import account, catalog, orders, public, webhooks
+from pro_service.api.routers import account, admin, catalog, orders, public, webhooks
 from pro_service.bot.app import create_bot, install_emoji_fallback
 from pro_service.bot.notifier import Notifier
 from pro_service.core.config import Settings, get_settings
@@ -103,6 +103,7 @@ def create_app(
     app.include_router(catalog.router, prefix="/api")
     app.include_router(orders.router, prefix="/api")
     app.include_router(account.router, prefix="/api")
+    app.include_router(admin.router, prefix="/api")
     app.include_router(webhooks.router, prefix="/api")
     with contextlib.suppress(OSError):
         settings.media_dir.mkdir(parents=True, exist_ok=True)

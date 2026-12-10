@@ -374,3 +374,33 @@ async def test_start_keyboard_layout_and_shop_button(
             new = h.session.requests[before:]
             assert any(isinstance(r, SendMessage) for r in new), label
             assert not any(isinstance(r, EditMessageText) for r in new), label
+
+
+async def test_admin_command_shows_stats_only_to_admins(
+    harness: Harness, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    h = harness
+    container = h.services.container
+    monkeypatch.setattr(
+        container,
+        "settings",
+        container.settings.model_copy(
+            update={"miniapp_enabled": True, "public_base_url": "https://shop.example"}
+        ),
+    )
+    admin_id = 1352529899
+    await h.register(admin_id, "uz")
+    await h.register(7200, "uz")
+    before = len(h.session.requests)
+    await h.message(admin_id, "/admin")
+    sent = [r for r in h.session.requests[before:] if isinstance(r, SendMessage)]
+    panel = sent[-1]
+    assert "Admin panel" in panel.text and "Foydalanuvchilar: 2" in panel.text
+    assert isinstance(panel.reply_markup, InlineKeyboardMarkup)
+    button = panel.reply_markup.inline_keyboard[0][0]
+    assert button.web_app is not None and button.web_app.url == "https://shop.example/admin"
+
+    before = len(h.session.requests)
+    await h.message(7200, "/admin")
+    texts = [r.text for r in h.session.requests[before:] if isinstance(r, SendMessage)]
+    assert all("Admin panel" not in t for t in texts)

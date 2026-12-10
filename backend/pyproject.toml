@@ -1,6 +1,6 @@
 [project]
 name = "pro-service"
-version = "0.3.5"
+version = "0.4.0"
 description = "Pro Service: Telegram bot and Mini App for selling digital subscriptions"
 license = { text = "Proprietary" }
 requires-python = ">=3.12,<3.13"
@@ -62,6 +62,7 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
+"tests/integration/test_admin_api.py" = ["F811"]  # shared `api` fixture import
 "tests/**" = ["S", "PT011", "PT018", "DTZ", "E501"]
 "src/pro_service/seed/data.py" = ["E501"]
 

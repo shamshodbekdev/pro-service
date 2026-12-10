@@ -84,6 +84,12 @@ Mini App at 390 px with demo data. More sizes (360/390/430) and pages are in
 |---|---|---|---|
 | ![Home](docs/screenshots/home-390-light.png) | ![Catalog](docs/screenshots/catalog-390-light.png) | ![Product](docs/screenshots/product-390-dark.png) | ![Profile](docs/screenshots/profile-390-dark.png) |
 
+Admin panel:
+
+| Dashboard (desktop, dark) | Orders | Product editor | Broadcast |
+|---|---|---|---|
+| ![Dashboard](docs/screenshots/admin-dashboard-1280-dark.png) | ![Orders](docs/screenshots/admin-orders-390-light.png) | ![Product](docs/screenshots/admin-product-390-dark.png) | ![Broadcast](docs/screenshots/admin-broadcast-390-light.png) |
+
 ## Architecture
 
 ```mermaid
@@ -195,7 +201,7 @@ backups and **how to switch to the client's bot token** (edit `.env` and restart
 - [x] **Phase 2:** bot user flows with demo payment and delivery
 - [x] **Phase 3:** API and user Mini App
 - [x] **Phase 3.5:** ordinary bot UX, premium emoji, Mini App redesign (light/dark)
-- [ ] **Phase 4:** admin Mini App, admin bot features, notifications, broadcasts
+- [x] **Phase 4:** admin Mini App, admin bot features, notifications, broadcasts
 - [ ] **Phase 5:** jobs, hardening, test coverage, docs, deploy scripts
 - [ ] **Phase 6:** production deploy (webhook, menu button), `v1.0.0-demo`
 - [ ] **Stage 2:** real Payme and Click providers, automatic delivery via provider APIs

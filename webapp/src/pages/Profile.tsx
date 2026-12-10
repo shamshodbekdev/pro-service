@@ -8,6 +8,7 @@ import {
   Monitor,
   Moon,
   Receipt,
+  ShieldCheck,
   Star,
   Sun,
   Trophy,
@@ -130,6 +131,14 @@ export function ProfilePage() {
           label={t("profile.menu.support")}
           onClick={() => go("/support")}
         />
+        {p.me.role && (
+          <ListItem
+            icon={ShieldCheck}
+            tone="danger"
+            label={t("admin.title")}
+            onClick={() => void navigate({ to: "/admin" })}
+          />
+        )}
       </div>
 
       <section>

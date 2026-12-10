@@ -182,6 +182,17 @@ class Notifier:
                 ),
             )
 
+    async def on_manual_delivery(self, outcome: PaymentOutcome) -> None:
+        """An admin delivered a paid order by hand: credentials go out as a new message."""
+        if outcome.delivery is None:
+            return
+        order = outcome.order
+        ui = await self.ui.for_user(order.user_id)
+        text, markup = order_screens.delivery_message(
+            ui, order, outcome.delivery, outcome.subscription
+        )
+        await self.deliver(order.user_id, text, markup, protect_content=True)
+
     async def on_registered(self, result: RegistrationResult, points: int) -> None:
         if not (result.referrer_awarded and result.referrer_id):
             return
