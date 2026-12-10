@@ -1,16 +1,27 @@
 # Deployment
 
-> The complete guide lands in Phase 5/6. Until then the bot runs in polling mode as the
-> `pro-service-bot` systemd unit.
+> The bot runs in polling mode until Phase 6 switches it to a webhook. Day-to-day running
+> (jobs, backups, restore, limits) is in [operations.md](operations.md).
+
+## Updating
+
+```bash
+cd /opt/pro-service && git pull
+deploy/deploy.sh /home/<DOMAIN>/public_html <SITE_USER>
+```
+
+The script installs locked dependencies, backs up the database, runs migrations, seeds
+new keys (no demo stock, admin edits kept), publishes the Mini App, restarts the API and
+the bot, and waits for the health check. It never restarts the web server or touches
+other services.
 
 ## Services
 
 | Unit | Purpose | Listens |
 |---|---|---|
 | `pro-service-redis` | dedicated Redis (ADR-0006) | 127.0.0.1:6382 |
-| `pro-service-bot` | aiogram bot | 127.0.0.1:8031 (webhook mode) |
+| `pro-service-bot` | aiogram bot, broadcaster, scheduled jobs (ADR-0013) | 127.0.0.1:8031 (webhook mode) |
 | `pro-service-api` | FastAPI | 127.0.0.1:8030 |
-| `pro-service-worker` | scheduled jobs | none |
 
 ## Mini App and API behind OpenLiteSpeed (Phase 3)
 
