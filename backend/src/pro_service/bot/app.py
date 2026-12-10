@@ -193,28 +193,46 @@ async def main() -> None:
         await container.close()
 
 
-async def _run_webhook(bot: Bot, dp: Dispatcher, settings: Settings) -> None:
-    await bot.set_webhook(
-        settings.webhook_url,
-        secret_token=settings.webhook_secret_token.get_secret_value(),
-        allowed_updates=dp.resolve_used_update_types(),
-        drop_pending_updates=False,
-    )
-    app = web.Application()
+def build_webhook_app(bot: Bot, dp: Dispatcher, settings: Settings) -> web.Application:
+    """aiohttp app that receives Telegram updates on the secret path (plus a local /health).
+
+    Requests without the right ``X-Telegram-Bot-Api-Secret-Token`` header are refused, so
+    knowing the path alone is not enough to inject updates.
+    """
+    app = web.Application(client_max_size=2 * 1024 * 1024)
     SimpleRequestHandler(
         dispatcher=dp, bot=bot, secret_token=settings.webhook_secret_token.get_secret_value()
     ).register(app, path=settings.webhook_path)
 
     async def health(_: web.Request) -> web.Response:
-        return web.json_response({"status": "ok"})
+        return web.json_response({"status": "ok", "mode": "webhook"})
 
     app.router.add_get("/health", health)
     setup_application(app, dp, bot=bot)
+    return app
+
+
+async def _run_webhook(bot: Bot, dp: Dispatcher, settings: Settings) -> None:
+    app = build_webhook_app(bot, dp, settings)
     runner = web.AppRunner(app, access_log=None)
     await runner.setup()
     site = web.TCPSite(runner, settings.bot_host, settings.bot_port)
     await site.start()
     log.info("bot.webhook_listening", host=settings.bot_host, port=settings.bot_port)
+    # Register only once the listener is up, so Telegram's first delivery is not refused.
+    await bot.set_webhook(
+        settings.webhook_url,
+        secret_token=settings.webhook_secret_token.get_secret_value(),
+        allowed_updates=dp.resolve_used_update_types(),
+        drop_pending_updates=False,
+        max_connections=20,
+    )
+    info = await bot.get_webhook_info()
+    log.info(
+        "bot.webhook_set",
+        pending=info.pending_update_count,
+        last_error=info.last_error_message,
+    )
     try:
         await asyncio.Event().wait()
     finally:
