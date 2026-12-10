@@ -6,12 +6,13 @@ Secrets are typed as :class:`SecretStr` so they never leak into logs or reprs.
 
 from __future__ import annotations
 
+import re
 from enum import StrEnum
 from functools import lru_cache
 from pathlib import Path
 from typing import Annotated
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
@@ -26,6 +27,9 @@ class Environment(StrEnum):
 class BotMode(StrEnum):
     POLLING = "polling"
     WEBHOOK = "webhook"
+
+
+_WEBHOOK_SECRET = re.compile(r"[A-Za-z0-9_-]{16,256}")
 
 
 class PaymentMode(StrEnum):
@@ -106,6 +110,28 @@ class Settings(BaseSettings):
     @classmethod
     def _strip_slash(cls, value: str) -> str:
         return value.rstrip("/")
+
+    @model_validator(mode="after")
+    def _check_payment_mode(self) -> Settings:
+        # Payme and Click are Stage 2 placeholders: refuse to start rather than fail at checkout.
+        if self.payment_mode is PaymentMode.LIVE:
+            raise ValueError(
+                "PAYMENT_MODE=live needs the Stage 2 Payme/Click integration; use PAYMENT_MODE=demo"
+            )
+        return self
+
+    @model_validator(mode="after")
+    def _check_webhook(self) -> Settings:
+        """Webhook mode must not start with placeholder secrets or a plain-HTTP URL."""
+        if self.bot_mode is not BotMode.WEBHOOK:
+            return self
+        if not self.public_base_url.startswith("https://"):
+            raise ValueError("BOT_MODE=webhook needs an https PUBLIC_BASE_URL")
+        for name in ("webhook_path_secret", "webhook_secret_token"):
+            value = getattr(self, name).get_secret_value()
+            if value == "change-me" or not _WEBHOOK_SECRET.fullmatch(value):
+                raise ValueError(f"{name.upper()} must be 16-256 characters of A-Z a-z 0-9 _ -")
+        return self
 
     @property
     def is_production(self) -> bool:
