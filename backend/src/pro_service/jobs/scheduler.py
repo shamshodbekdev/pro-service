@@ -65,7 +65,9 @@ class Scheduler:
         now = clock()
         for job in jobs:
             if job.daily_at is not None:
-                job.schedule_next(now)  # daily jobs wait for their slot; interval jobs run now
+                job.schedule_next(now)  # daily jobs wait for their slot …
+            else:
+                job.next_run = now  # … interval jobs run now (by this scheduler's clock)
 
     async def run_job(self, job: Job) -> bool:
         """Run one job under its lock; ``False`` if another process holds it."""
