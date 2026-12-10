@@ -2,7 +2,7 @@
 # One-command update of a running installation (run as root from the repository).
 #   deploy/deploy.sh <docroot> <site-user>
 # Steps: dependencies → database backup → migrations → seed (new keys only, no demo stock)
-#        → Mini App build and publish → restart API and bot → health check.
+#        → Mini App build and publish → restart API and bot → health and webhook check.
 # Nothing outside this project is touched: no web server restart, no shared services.
 set -euo pipefail
 DOCROOT=${1:?document root required}
@@ -38,8 +38,17 @@ for _ in $(seq 1 30); do
   if body=$(curl -fsS -m 5 "$HEALTH_URL" 2>/dev/null) && [[ $body == *'"status":"ok"'* ]]; then
     echo "$body"
     systemctl is-active --quiet pro-service-bot || { echo "bot is not running" >&2; exit 1; }
-    echo "deploy finished"
-    exit 0
+    step "telegram (webhook / menu button as Telegram has them)"
+    for _ in $(seq 1 15); do
+      if as_service "$REPO/backend/.venv/bin/pro-service" bot-status; then
+        echo "deploy finished"
+        exit 0
+      fi
+      sleep 2
+    done
+    echo "the webhook Telegram has does not match .env (see above)" >&2
+    journalctl -u pro-service-bot -n 30 --no-pager >&2 || true
+    exit 1
   fi
   sleep 2
 done
