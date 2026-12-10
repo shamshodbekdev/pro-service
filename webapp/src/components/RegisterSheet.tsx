@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 
+import {} from "lucide-react";
 import { useConfig } from "@/hooks/queries";
 import { close, openLink } from "@/lib/telegram";
 
@@ -19,7 +20,7 @@ export function RegisterSheet({
   const config = useConfig();
   const bot = config.data?.bot_username;
   return (
-    <Sheet open={open} onClose={onClose} title={`📝 ${t("gate.title")}`}>
+    <Sheet open={open} onClose={onClose} title={t("gate.title")}>
       <p className="text-[15px] text-muted">{t("gate.text")}</p>
       <Button
         className="mt-5"

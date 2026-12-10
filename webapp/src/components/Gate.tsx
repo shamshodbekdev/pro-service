@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
+import { Ban, Smartphone, UserPlus } from "lucide-react";
 import { useConfig, useMe } from "@/hooks/queries";
 import { ApiError } from "@/lib/api";
 import { close, initData, openLink } from "@/lib/telegram";
@@ -18,7 +19,7 @@ export function AppGate({ children }: { children: ReactNode }) {
   if (!initData())
     return (
       <Centered>
-        <Empty icon="📱" title={t("gate.outside")} />
+        <Empty icon={Smartphone} title={t("gate.outside")} />
       </Centered>
     );
   if (me.isPending)
@@ -31,7 +32,7 @@ export function AppGate({ children }: { children: ReactNode }) {
     if (me.error instanceof ApiError && me.error.code === "banned")
       return (
         <Centered>
-          <Empty icon="⛔" title={t("gate.banned")} />
+          <Empty icon={Ban} title={t("gate.banned")} />
         </Centered>
       );
     return (
@@ -53,7 +54,7 @@ export function RequireRegistered({ children }: { children: ReactNode }) {
   return (
     <Centered>
       <Empty
-        icon="📝"
+        icon={UserPlus}
         title={t("gate.title")}
         hint={t("gate.text")}
         action={

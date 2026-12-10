@@ -4,7 +4,18 @@ import clsx from "clsx";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { ServiceIcon } from "@/components/ProductCard";
+import {
+  CalendarDays,
+  Copy,
+  CreditCard,
+  Eye,
+  KeyRound,
+  Star,
+  TicketPercent,
+  Timer,
+  TriangleAlert,
+} from "lucide-react";
+import { BrandLogo } from "@/components/brand";
 import { ReviewSheet } from "@/components/ReviewSheet";
 import { useToast } from "@/components/toast";
 import { Badge, Button, Card, ErrorState, Row, Skeleton } from "@/components/ui";
@@ -57,13 +68,17 @@ export function OrderPage({ orderRef }: { orderRef: string }) {
         <StatusBadge status={o.status} />
       </header>
       <Card className="flex items-center gap-3">
-        <ServiceIcon product={o.product} />
+        <BrandLogo
+          service={o.product.service}
+          name={o.product.service_name}
+          imageUrl={o.product.image_url}
+        />
         <div className="min-w-0 flex-1">
           <p className="truncate font-semibold">{o.product_name}</p>
           <p className="text-xs text-muted">
             {f.duration(o.product.duration_days)}
             {o.is_renewal && ` · ${t("order.renewal")}`}
-            {o.auto_renew && ` · 🔄 ${t("order.auto_renew_on")}`}
+            {o.auto_renew && ` · ${t("order.auto_renew_on")}`}
           </p>
         </div>
       </Card>
@@ -166,13 +181,16 @@ function PendingOrder({ order }: { order: Order }) {
           left < 120 ? "bg-danger/12 text-danger" : "bg-warning/12 text-warning",
         )}
       >
-        ⏳ {t("order.expires_in", { time: clock(left) })}
+        <Timer className="mr-1.5 inline size-4 align-[-3px]" />
+        {t("order.expires_in", { time: clock(left) })}
       </div>
       <Card>
         <p className="mb-2 text-sm font-semibold">{t("order.promo")}</p>
         {order.promo_code ? (
           <div className="flex items-center justify-between">
-            <Badge tone="success">🎟 {order.promo_code}</Badge>
+            <Badge tone="success" icon={TicketPercent}>
+              {order.promo_code}
+            </Badge>
             <Button
               size="sm"
               variant="ghost"
@@ -192,7 +210,7 @@ function PendingOrder({ order }: { order: Order }) {
               }}
               placeholder={t("product.promo_placeholder")}
               maxLength={32}
-              className="h-11 min-w-0 flex-1 rounded-xl border border-line bg-bg px-3 font-mono tracking-wider uppercase outline-none focus:border-accent"
+              className="h-11 min-w-0 flex-1 rounded-xl border border-line bg-surface-2 px-3 font-mono tracking-wider uppercase outline-none placeholder:font-sans placeholder:tracking-normal placeholder:normal-case focus:border-accent"
             />
             <Button
               variant="secondary"
@@ -218,7 +236,9 @@ function PendingOrder({ order }: { order: Order }) {
               }}
               className={clsx(
                 "flex h-14 items-center justify-center rounded-2xl border text-base font-bold transition",
-                m === method ? "border-accent bg-accent/12" : "border-line bg-bg",
+                m === method
+                  ? "border-accent bg-accent-soft ring-1 ring-accent"
+                  : "border-line bg-surface",
               )}
             >
               <span className={m === "payme" ? "text-[#33cccc]" : "text-[#0099ff]"}>
@@ -230,7 +250,9 @@ function PendingOrder({ order }: { order: Order }) {
       </Card>
       <Button
         size="lg"
+        variant="success"
         block
+        icon={CreditCard}
         loading={pay.isPending}
         disabled={left <= 0}
         onClick={() => pay.mutate()}
@@ -268,14 +290,17 @@ function DeliveredOrder({ order }: { order: Order }) {
 
   return (
     <>
-      <Card className="border-success/25 bg-success/5">
+      <Card className="border-success/30">
         <div className="mb-3 flex items-center justify-between">
-          <p className="font-semibold">🔐 {t("order.credentials")}</p>
+          <p className="flex items-center gap-2 font-semibold">
+            <KeyRound className="size-[18px] text-success" />
+            {t("order.credentials")}
+          </p>
           {creds.data?.test_mode && <Badge tone="warning">{t("common.test_mode")}</Badge>}
         </div>
         {!shown ? (
-          <Button variant="secondary" block onClick={() => setShown(true)}>
-            👁 {t("order.show_credentials")}
+          <Button variant="secondary" block icon={Eye} onClick={() => setShown(true)}>
+            {t("order.show_credentials")}
           </Button>
         ) : creds.isPending ? (
           <Skeleton className="h-16" />
@@ -283,29 +308,34 @@ function DeliveredOrder({ order }: { order: Order }) {
           <ErrorState error={creds.error} onRetry={() => void creds.refetch()} />
         ) : (
           <>
-            <pre className="rounded-xl bg-bg p-3 font-mono text-sm break-all whitespace-pre-wrap select-all">
+            <pre className="rounded-xl bg-surface-2 p-3 font-mono text-sm break-all whitespace-pre-wrap select-all">
               {creds.data.credentials}
             </pre>
             <Button
               className="mt-3"
               variant="secondary"
               block
+              icon={Copy}
               onClick={() => void copy(creds.data.credentials)}
             >
-              📋 {t("common.copy")}
+              {t("common.copy")}
             </Button>
             {creds.data.valid_until && (
               <p className="mt-3 text-sm text-muted">
-                📅 {t("order.valid_until", { date: f.date(creds.data.valid_until) })}
+                <CalendarDays className="mr-1.5 inline size-4 align-[-3px]" />
+                {t("order.valid_until", { date: f.date(creds.data.valid_until) })}
               </p>
             )}
           </>
         )}
-        <p className="mt-3 text-xs leading-relaxed text-muted">⚠️ {t("order.credentials_hint")}</p>
+        <p className="mt-3 flex gap-2 text-xs leading-relaxed text-muted">
+          <TriangleAlert className="size-4 shrink-0 text-warning" />
+          {t("order.credentials_hint")}
+        </p>
       </Card>
       {order.can_review && (
-        <Button variant="secondary" block onClick={() => setReview(true)}>
-          ⭐ {t("order.review_prompt")}
+        <Button variant="soft" block icon={Star} onClick={() => setReview(true)}>
+          {t("order.review_prompt")}
         </Button>
       )}
       <ReviewSheet

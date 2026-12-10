@@ -3,8 +3,9 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { Receipt } from "lucide-react";
 import { PageHeader } from "@/components/Layout";
-import { ServiceIcon } from "@/components/ProductCard";
+import { BrandLogo } from "@/components/brand";
 import { Button, Chip, Empty, ErrorState, ListSkeleton } from "@/components/ui";
 import { keys } from "@/hooks/queries";
 import { useFormat } from "@/hooks/useFormat";
@@ -42,7 +43,7 @@ export function OrdersPage() {
         <ErrorState error={list.error} onRetry={() => void list.refetch()} />
       ) : list.data.pages[0]?.total === 0 ? (
         <Empty
-          icon="🧾"
+          icon={Receipt}
           title={t("orders.empty")}
           hint={t("orders.empty_hint")}
           action={
@@ -60,7 +61,11 @@ export function OrdersPage() {
                 params={{ orderId: String(o.id) }}
                 className="flex items-center gap-3 rounded-card border border-line bg-surface p-3 active:bg-surface-2"
               >
-                <ServiceIcon product={o.product} />
+                <BrandLogo
+                  service={o.product.service}
+                  name={o.product.service_name}
+                  imageUrl={o.product.image_url}
+                />
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-semibold">{o.product_name}</p>
                   <p className="mt-0.5 text-xs text-muted">

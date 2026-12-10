@@ -3,7 +3,7 @@ import { useEffect } from "react";
 
 import { tg } from "@/lib/telegram";
 
-const ROOTS = new Set(["/", "/orders", "/subscriptions", "/profile", "/admin"]);
+const ROOTS = new Set(["/", "/catalog", "/orders", "/profile", "/admin"]);
 
 /** Telegram's native back button mirrors in-app navigation on every non-root screen. */
 export function useTelegramBackButton() {

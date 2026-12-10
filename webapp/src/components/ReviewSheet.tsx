@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { Star } from "lucide-react";
 import { keys } from "@/hooks/queries";
 import { useApiError } from "@/hooks/useApiError";
 import { api } from "@/lib/api";
@@ -48,9 +49,11 @@ export function ReviewSheet({
               haptic.select();
               setRating(i);
             }}
-            className={`text-4xl transition ${i <= rating ? "scale-110 text-warning" : "text-white/15"}`}
+            className="p-1 transition active:scale-90"
           >
-            ★
+            <Star
+              className={`size-9 transition ${i <= rating ? "fill-warning text-warning" : "fill-surface-2 text-line"}`}
+            />
           </button>
         ))}
       </div>
@@ -60,7 +63,7 @@ export function ReviewSheet({
         maxLength={1000}
         rows={4}
         placeholder={t("reviews.rating_placeholder")}
-        className="w-full resize-none rounded-2xl border border-line bg-bg p-3 outline-none focus:border-accent"
+        className="w-full resize-none rounded-xl border border-line bg-surface-2 p-3 outline-none focus:border-accent"
       />
       <Button
         className="mt-4"

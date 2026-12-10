@@ -88,14 +88,6 @@ export function boot(): void {
   tg.ready();
   tg.expand();
   tg.disableVerticalSwipes?.();
-  const bg = "#0b0b12";
-  try {
-    tg.setHeaderColor?.(bg);
-    tg.setBackgroundColor?.(bg);
-    tg.setBottomBarColor?.(bg);
-  } catch {
-    /* older clients */
-  }
 }
 
 export const haptic = {

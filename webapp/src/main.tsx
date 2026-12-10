@@ -12,10 +12,12 @@ import { keys } from "@/hooks/queries";
 import { changeLanguage, normalizeLanguage } from "@/i18n";
 import { api, ApiError } from "@/lib/api";
 import { boot, startParam } from "@/lib/telegram";
+import { initTheme } from "@/lib/theme";
 
 import { router } from "./router";
 
 boot();
+initTheme();
 
 const queryClient = new QueryClient({
   defaultOptions: {

@@ -9,10 +9,10 @@ import en from "./locales/en.json";
 import ru from "./locales/ru.json";
 import uz from "./locales/uz.json";
 
-export const LANGUAGES: { code: Lang; label: string; flag: string }[] = [
-  { code: "uz", label: "O'zbekcha", flag: "🇺🇿" },
-  { code: "ru", label: "Русский", flag: "🇷🇺" },
-  { code: "en", label: "English", flag: "🇬🇧" },
+export const LANGUAGES: { code: Lang; label: string }[] = [
+  { code: "uz", label: "O'zbekcha" },
+  { code: "ru", label: "Русский" },
+  { code: "en", label: "English" },
 ];
 
 export function normalizeLanguage(code: string | undefined | null): Lang {
