@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import itertools
+import re
 from datetime import UTC, datetime
 from html.parser import HTMLParser
 from typing import Any
@@ -10,6 +11,9 @@ from typing import Any
 from aiogram import Bot
 from aiogram.client.session.base import BaseSession
 from aiogram.methods import (
+    AnswerCallbackQuery,
+    DeleteMessage,
+    DeleteMessages,
     EditMessageText,
     GetChatMember,
     GetMe,
@@ -23,6 +27,7 @@ from aiogram.types import (
     ChatMemberMember,
     InlineKeyboardMarkup,
     Message,
+    ReplyKeyboardMarkup,
     User,
 )
 
@@ -51,12 +56,18 @@ def check_html(text: str) -> None:
     assert not parser.stack, f"unclosed tags {parser.stack} in {text!r}"
 
 
+TG_EMOJI = re.compile(r'<tg-emoji emoji-id="\d+">(.*?)</tg-emoji>')
+
+
 class RecordingSession(BaseSession):
     def __init__(self) -> None:
         super().__init__()
         self.requests: list[TelegramMethod[Any]] = []
         self.ids = itertools.count(1000)
         self.member_status = "member"
+        # Kept separately: tests may clear ``requests`` midway.
+        self.answered_ids: set[str] = set()
+        self.deleted: list[TelegramMethod[Any]] = []
 
     async def make_request(
         self,
@@ -65,6 +76,10 @@ class RecordingSession(BaseSession):
         timeout: int | None = None,  # noqa: ASYNC109
     ) -> Any:
         self.requests.append(method)
+        if isinstance(method, AnswerCallbackQuery):
+            self.answered_ids.add(method.callback_query_id)
+        if isinstance(method, DeleteMessage | DeleteMessages):
+            self.deleted.append(method)
         now = datetime.now(UTC)
         if isinstance(method, SendMessage | EditMessageText | SendPhoto):
             text = getattr(method, "text", None) or getattr(method, "caption", None) or ""
@@ -74,8 +89,16 @@ class RecordingSession(BaseSession):
                 for row in markup.inline_keyboard:
                     for button in row:
                         assert button.text.strip(), "empty button label"
+                        assert button.style in (None, "primary", "success", "danger"), button
+                        if button.text.startswith(("⬅", "◀")):
+                            assert button.style is None, f"back buttons are unstyled: {button}"
                         if button.callback_data:
                             assert len(button.callback_data.encode()) <= 64, button.callback_data
+            if isinstance(markup, ReplyKeyboardMarkup):
+                for row in markup.keyboard:
+                    for button in row:
+                        assert button.style is None, f"reply keyboard must be plain: {button}"
+                        assert button.icon_custom_emoji_id is None, button
             chat_id = int(getattr(method, "chat_id", 0) or 0)
             mid = getattr(method, "message_id", None) or next(self.ids)
             return Message(
@@ -96,14 +119,20 @@ class RecordingSession(BaseSession):
     async def stream_content(self, *args: Any, **kwargs: Any) -> Any:  # pragma: no cover
         raise NotImplementedError
 
-    def texts(self) -> list[str]:
+    def reset(self) -> None:
+        self.requests.clear()
+        self.answered_ids.clear()
+        self.deleted.clear()
+
+    def texts(self, *, raw: bool = False) -> list[str]:
+        """Message texts; custom emoji tags are reduced to their fallback unless ``raw``."""
         out = []
         for r in self.requests:
             if isinstance(r, SendMessage | EditMessageText):
                 out.append(r.text)
             elif isinstance(r, SendPhoto):
                 out.append(r.caption or "")
-        return out
+        return out if raw else [TG_EMOJI.sub(r"\1", t) for t in out]
 
     def last_markup(self) -> InlineKeyboardMarkup:
         for r in reversed(self.requests):

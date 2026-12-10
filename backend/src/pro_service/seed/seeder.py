@@ -9,6 +9,7 @@ from datetime import timedelta
 from sqlalchemy import func, select
 
 from pro_service.core.emoji import DEFAULT_EMOJI
+from pro_service.core.emoji_packs import PACK_IDS
 from pro_service.core.security import SecretBox
 from pro_service.db.base import utcnow
 from pro_service.db.models import (
@@ -47,15 +48,22 @@ async def seed(uow: UnitOfWork, box: SecretBox, *, with_stock: bool = True) -> S
     s = uow.session
 
     # --- emoji registry
-    existing_emoji = set((await s.execute(select(EmojiEntry.key))).scalars())
+    # New keys are added; verified custom ids fill only empty slots (admin edits win).
+    existing_emoji = {e.key: e for e in (await s.execute(select(EmojiEntry))).scalars()}
     for key, definition in DEFAULT_EMOJI.items():
-        if key not in existing_emoji:
+        entry = existing_emoji.get(key)
+        if entry is None:
             s.add(
                 EmojiEntry(
-                    key=key, fallback=definition.fallback, description=definition.description
+                    key=key,
+                    fallback=definition.fallback,
+                    description=definition.description,
+                    custom_emoji_id=definition.custom_emoji_id,
                 )
             )
             report.emoji += 1
+        elif entry.custom_emoji_id is None and definition.custom_emoji_id:
+            entry.custom_emoji_id = definition.custom_emoji_id
 
     # --- categories
     categories: dict[str, Category] = {}
@@ -65,6 +73,8 @@ async def seed(uow: UnitOfWork, box: SecretBox, *, with_stock: bool = True) -> S
             category = Category(slug=cat.slug, name=cat.name, emoji=cat.emoji, position=position)
             s.add(category)
             report.categories += 1
+        if category.custom_emoji_id is None:
+            category.custom_emoji_id = PACK_IDS.get(f"cat.{cat.slug}")
         categories[cat.slug] = category
     await s.flush()
 
@@ -94,6 +104,8 @@ async def seed(uow: UnitOfWork, box: SecretBox, *, with_stock: bool = True) -> S
             )
             s.add(row)
             report.products += 1
+        if row.custom_emoji_id is None:
+            row.custom_emoji_id = PACK_IDS.get(f"brand.{row.service}")
         products[p.slug] = row
     await s.flush()
 
