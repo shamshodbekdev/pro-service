@@ -143,7 +143,7 @@ async def main() -> None:
         bot_token=DEMO_TOKEN,
         database_url="postgresql+asyncpg://unused/unused",
         stock_encryption_key=fernet,
-        super_admin_ids="1",
+        super_admin_ids=str(DEMO_UID),
         _env_file=None,
     )
     schema = f"demo_{secrets.token_hex(4)}"
