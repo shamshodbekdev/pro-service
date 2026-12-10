@@ -6,6 +6,31 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.0.0-demo] - 2026-12-10
+
+Stage 1 is complete: the bot, the user and admin Mini Apps, demo payments, scheduled jobs
+and backups run in production. Live Payme/Click payments are Stage 2.
+
+### Added
+- Webhook mode in production (ADR-0014). OpenLiteSpeed proxies the secret path to the
+  bot on 127.0.0.1:8031, and the bot also checks Telegram's secret header. The webhook is
+  registered on each start, once the listener is up.
+- `pro-service bot-status`: the webhook, queue, last delivery error and menu button that
+  Telegram has on record, with the secret path masked. `deploy.sh` runs it after each
+  deploy.
+- `deploy/smoke.sh`: public smoke test (health, Mini App shell and headers, SPA links,
+  refused unauthenticated API and webhook requests).
+- Operations guide: handing the shop over to the client's bot.
+
+### Changed
+- Settings refuse webhook mode with placeholder or malformed secrets or a non-HTTPS URL.
+  They also refuse `PAYMENT_MODE=live` while Payme/Click are Stage 2 placeholders,
+  instead of failing at checkout.
+
+### Fixed
+- Interval jobs took their first run time from the wall clock instead of the
+  scheduler's clock (only tests noticed).
+
 ## [0.5.1] - 2026-12-10
 
 ### Changed
