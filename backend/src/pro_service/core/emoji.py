@@ -3,14 +3,16 @@
 Every emoji used by the bot is addressed by a stable key. Each key has a normal-emoji
 fallback and an optional Telegram *custom* (premium) emoji id that admins can set from
 the admin panel. Custom emoji are only rendered when the ``custom_emoji_enabled``
-setting is on; the Bot API only allows them for bots that bought a Fragment username
-or whose owner has Telegram Premium (see docs/adr/0004-custom-emoji-fallback.md).
+setting is on (default). The Bot API allows them for bots that bought a Fragment username
+or whose owner has Telegram Premium, in private chats (see ADR-0004 and ADR-0011).
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from html import escape
+
+from pro_service.core.emoji_packs import PACK_IDS
 
 
 @dataclass(frozen=True, slots=True)
@@ -74,6 +76,42 @@ DEFAULT_EMOJI: dict[str, EmojiDef] = {
 }
 
 
+# Extra keys: decorative text emoji, one per category and one per brand (product service).
+DEFAULT_EMOJI.update(
+    {
+        "misc.diamond": EmojiDef("💎", "Premium / diamond"),
+        "misc.rocket": EmojiDef("🚀", "Fast / launch"),
+        "misc.party": EmojiDef("🎉", "Celebration"),
+        "misc.crown": EmojiDef("👑", "Top / crown"),
+        "misc.lightning": EmojiDef("⚡", "Instant"),
+        "misc.thumbs": EmojiDef("👍", "Thumbs up"),
+        "cat.design": EmojiDef("🎨", "Category: design"),
+        "cat.video": EmojiDef("🎬", "Category: video editing"),
+        "cat.movies": EmojiDef("🍿", "Category: movies"),
+        "cat.ai": EmojiDef("🤖", "Category: AI"),
+        "cat.education": EmojiDef("🎓", "Category: education"),
+        "cat.security": EmojiDef("🛡", "Category: security"),
+        "brand.canva": EmojiDef("🎨", "Brand: Canva"),
+        "brand.figma": EmojiDef("🖌", "Brand: Figma"),
+        "brand.adobe": EmojiDef("🅰️", "Brand: Adobe Creative Cloud"),
+        "brand.autodesk": EmojiDef("📐", "Brand: Autodesk"),
+        "brand.capcut": EmojiDef("✂️", "Brand: CapCut"),
+        "brand.prime": EmojiDef("🎬", "Brand: Prime Video"),
+        "brand.chatgpt": EmojiDef("🤖", "Brand: ChatGPT"),
+        "brand.gemini": EmojiDef("✨", "Brand: Gemini"),
+        "brand.claude": EmojiDef("🧠", "Brand: Claude"),
+        "brand.perplexity": EmojiDef("🔎", "Brand: Perplexity"),
+        "brand.midjourney": EmojiDef("⛵", "Brand: Midjourney"),
+        "brand.duolingo": EmojiDef("🦉", "Brand: Duolingo"),
+        "brand.expressvpn": EmojiDef("🛡", "Brand: ExpressVPN"),
+        "brand.icloud": EmojiDef("☁️", "Brand: iCloud+"),
+    }
+)
+for _key, _definition in list(DEFAULT_EMOJI.items()):
+    if _definition.custom_emoji_id is None and _key in PACK_IDS:
+        DEFAULT_EMOJI[_key] = replace(_definition, custom_emoji_id=PACK_IDS[_key])
+
+
 class EmojiRegistry:
     """Resolved registry (defaults + admin overrides)."""
 
@@ -90,7 +128,8 @@ class EmojiRegistry:
             self._entries[key] = EmojiDef(
                 fallback=fallback or (base.fallback if base else "•"),
                 description=base.description if base else key,
-                custom_emoji_id=custom_id or None,
+                # An empty override falls back to the verified default id.
+                custom_emoji_id=custom_id or (base.custom_emoji_id if base else None),
             )
 
     def fallback(self, key: str) -> str:

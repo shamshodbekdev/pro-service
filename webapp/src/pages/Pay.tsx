@@ -3,6 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { motion } from "framer-motion";
 import { useTranslation } from "react-i18next";
 
+import { Check, CircleCheck, FlaskConical } from "lucide-react";
 import { Button, Card, ErrorState, Row, Skeleton } from "@/components/ui";
 import { keys, useConfig } from "@/hooks/queries";
 import { useApiError } from "@/hooks/useApiError";
@@ -70,7 +71,7 @@ export function PayPage({ externalId }: { externalId: string }) {
           transition={{ type: "spring", stiffness: 300, damping: 15, delay: 0.1 }}
           className="grid size-24 place-items-center rounded-full bg-success text-5xl text-white shadow-2xl shadow-success/40"
         >
-          ✓
+          <Check className="size-12" strokeWidth={3} />
         </motion.div>
         <h1 className="mt-6 text-2xl font-extrabold">
           {confirmPay.isSuccess ? t("pay.success") : t("pay.already_paid")}
@@ -88,10 +89,11 @@ export function PayPage({ externalId }: { externalId: string }) {
     <div className="space-y-4">
       {payment.test_mode && (
         <div className="rounded-2xl border border-warning/30 bg-warning/10 px-4 py-3 text-sm font-medium text-warning">
-          🧪 <b>{t("common.test_mode")}</b> — {t("pay.test_banner")}
+          <FlaskConical className="mr-1.5 inline size-4 align-[-3px]" />
+          <b>{t("common.test_mode")}</b> — {t("pay.test_banner")}
         </div>
       )}
-      <div className="rounded-[28px] border border-line bg-gradient-to-br from-surface-2 to-surface p-6 text-center">
+      <div className="rounded-[28px] border border-line bg-gradient-to-br from-surface to-surface-2 p-6 text-center">
         <p className="text-sm text-muted">{t("pay.amount")}</p>
         <p className="mt-1 text-4xl font-extrabold tracking-tight">{f.money(payment.amount)}</p>
         <p
@@ -128,10 +130,11 @@ export function PayPage({ externalId }: { externalId: string }) {
             variant="success"
             size="lg"
             block
+            icon={CircleCheck}
             loading={confirmPay.isPending}
             onClick={() => confirmPay.mutate()}
           >
-            ✓ {t("pay.confirm")}
+            {t("pay.confirm")}
           </Button>
           <Button variant="ghost" block loading={cancel.isPending} onClick={() => cancel.mutate()}>
             {t("pay.cancel")}

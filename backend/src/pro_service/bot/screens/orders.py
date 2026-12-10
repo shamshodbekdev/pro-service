@@ -64,7 +64,7 @@ def pending_order(
                 METHOD_NAMES[m],
                 Ord(id=order.id, a=action[m]),
                 icon=METHOD_ICONS[m],
-                style="primary",
+                style="success",
             )
             for m in methods
         ]
@@ -108,7 +108,7 @@ def payment_screen(ui: UI, order: Order, payment: Payment) -> tuple[str, InlineK
         rows.append(
             [
                 ui.btn(
-                    ui.t("pay.open_page"), web_app=payment.pay_url, icon="pay.test", style="primary"
+                    ui.t("pay.open_page"), web_app=payment.pay_url, icon="pay.test", style="success"
                 )
             ]
         )
@@ -127,7 +127,10 @@ def paid_banner(ui: UI, order: Order, *, manual: bool = False) -> tuple[str, Inl
     if manual:
         text += "\n\n" + ui.t("pay.manual")
     return text, kb(
-        [[ui.btn(ui.t("delivery.subs_btn"), Menu(to="subs"), icon="shop.mine")], [ui.home()]]
+        [
+            [ui.btn(ui.t("delivery.subs_btn"), Menu(to="subs"), icon="shop.mine", style="primary")],
+            [ui.home()],
+        ]
     )
 
 
@@ -174,7 +177,7 @@ def order_detail(
         rows.append(
             [
                 ui.btn(
-                    ui.t("order.pay_btn"), Ord(id=order.id, a="v"), icon="shop.buy", style="primary"
+                    ui.t("order.pay_btn"), Ord(id=order.id, a="v"), icon="shop.buy", style="success"
                 )
             ]
         )
@@ -194,7 +197,14 @@ def order_detail(
                 [ui.btn(ui.t("order.leave_review"), Rev(a="o", order=order.id), icon="misc.star")]
             )
     rows.append(
-        [ui.btn(ui.t("order.buy_again"), Prod(id=order.product_id, cat=-2), icon="shop.buy")]
+        [
+            ui.btn(
+                ui.t("order.buy_again"),
+                Prod(id=order.product_id, cat=-2),
+                icon="shop.buy",
+                style="success",
+            )
+        ]
     )
     rows.append(ui.nav_row(back))
     return "\n".join(lines), kb(rows)

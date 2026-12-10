@@ -7,6 +7,7 @@ process can send the same, localized messages.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 from collections.abc import Callable
 from html import escape
 from typing import Any
@@ -105,24 +106,17 @@ class Notifier:
         order = outcome.order
         ui = await self.ui.for_user(order.user_id)
 
-        # 1. The order/payment screen in the chat becomes a "paid" banner.
+        # 1. The payment result is a new message. The order message keeps its text; only its
+        #    pay buttons are retired so nothing stale stays clickable.
+        if order.bot_message_id:
+            with contextlib.suppress(TelegramBadRequest):
+                await self.bot.edit_message_reply_markup(
+                    chat_id=order.user_id, message_id=order.bot_message_id, reply_markup=None
+                )
         banner_text, banner_kb = order_screens.paid_banner(
             ui, order, manual=outcome.needs_manual_delivery
         )
-        edited = False
-        if order.bot_message_id:
-            try:
-                await self.bot.edit_message_text(
-                    banner_text,
-                    chat_id=order.user_id,
-                    message_id=order.bot_message_id,
-                    reply_markup=banner_kb,
-                )
-                edited = True
-            except TelegramBadRequest as exc:
-                edited = "not modified" in exc.message
-        if not edited:
-            await self.deliver(order.user_id, banner_text, banner_kb)
+        await self.deliver(order.user_id, banner_text, banner_kb)
 
         # 2. Credentials always arrive as a new message (it must never be edited away).
         if outcome.delivery is not None:
@@ -215,7 +209,11 @@ class Notifier:
                             Ticket(id=ticket.id, a="r"),
                             style="primary",
                         ),
-                        aui.btn(aui.t("admin.ticket_close_btn"), Ticket(id=ticket.id, a="c")),
+                        aui.btn(
+                            aui.t("admin.ticket_close_btn"),
+                            Ticket(id=ticket.id, a="c"),
+                            style="danger",
+                        ),
                     ]
                 ]
             )

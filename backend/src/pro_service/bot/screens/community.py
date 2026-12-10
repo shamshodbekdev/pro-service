@@ -94,7 +94,7 @@ def rate_prompt(ui: UI, order: Order) -> tuple[str, InlineKeyboardMarkup]:
 def review_text_prompt(ui: UI, order_id: int, rating: int) -> tuple[str, InlineKeyboardMarkup]:
     rows: Rows = [
         [ui.btn(ui.t("common.skip"), Rev(a="sk", order=order_id, stars=rating))],
-        [ui.btn(ui.t("common.cancel"), Rev(a="svc"), icon="status.fail")],
+        [ui.btn(ui.t("common.cancel"), Rev(a="svc"), icon="status.fail", style="danger")],
     ]
     return ui.t("reviews.text_prompt", stars=stars(rating)), kb(rows)
 
@@ -197,4 +197,6 @@ def support_prompt(ui: UI) -> tuple[str, InlineKeyboardMarkup]:
         text += "\n\n" + ui.t(
             "support.fallback", username="@" + ui.runtime.support_username.lstrip("@")
         )
-    return text, kb([[ui.btn(ui.t("common.cancel"), Menu(to="home"), icon="status.fail")]])
+    return text, kb(
+        [[ui.btn(ui.t("common.cancel"), Menu(to="home"), icon="status.fail", style="danger")]]
+    )

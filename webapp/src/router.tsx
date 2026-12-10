@@ -1,10 +1,11 @@
-import { createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
+import { createRootRoute, createRoute, createRouter, redirect } from "@tanstack/react-router";
+import { Compass } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { RequireRegistered } from "@/components/Gate";
 import { Layout } from "@/components/Layout";
 import { Empty } from "@/components/ui";
-import { CategoryPage, SearchPage } from "@/pages/Catalog";
+import { CatalogPage, type CatalogSearch } from "@/pages/Catalog";
 import { HomePage } from "@/pages/Home";
 import { OrderPage } from "@/pages/Order";
 import { OrdersPage } from "@/pages/Orders";
@@ -18,7 +19,7 @@ import { SupportPage } from "@/pages/Support";
 
 function NotFound() {
   const { t } = useTranslation();
-  return <Empty icon="🧭" title={t("errors.not_found")} />;
+  return <Empty icon={Compass} title={t("errors.not_found")} />;
 }
 
 const rootRoute = createRootRoute({ component: Layout, notFoundComponent: NotFound });
@@ -33,24 +34,47 @@ const registered = (Page: () => React.JSX.Element) => () => (
 );
 
 const homeRoute = route("/", HomePage);
-const searchRoute = createRoute({
+
+const catalogRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/search",
-  validateSearch: (s: Record<string, unknown>): { q?: string } =>
-    typeof s.q === "string" ? { q: s.q } : {},
-  component: function Search() {
-    const { q } = searchRoute.useSearch();
-    return <SearchPage initial={q} />;
+  path: "/catalog",
+  validateSearch: (s: Record<string, unknown>): CatalogSearch => ({
+    category: typeof s.category === "number" && s.category > 0 ? s.category : undefined,
+    q: typeof s.q === "string" && s.q ? s.q.slice(0, 64) : undefined,
+    focus: s.focus === true ? true : undefined,
+  }),
+  component: function Catalog() {
+    return <CatalogPage search={catalogRoute.useSearch()} />;
   },
 });
+
+// Old links (bot buttons, bookmarks) keep working.
 const categoryRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/category/$categoryId",
-  component: function Category() {
-    const { categoryId } = categoryRoute.useParams();
-    return <CategoryPage key={categoryId} categoryId={Number(categoryId)} />;
+  beforeLoad: ({ params }) => {
+    // eslint-disable-next-line @typescript-eslint/only-throw-error -- TanStack Router redirect idiom
+    throw redirect({
+      to: "/catalog",
+      search: { category: Number(params.categoryId) || undefined },
+      replace: true,
+    });
   },
 });
+const searchRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/search",
+  beforeLoad: ({ search }) => {
+    const q = (search as Record<string, unknown>).q;
+    // eslint-disable-next-line @typescript-eslint/only-throw-error -- TanStack Router redirect idiom
+    throw redirect({
+      to: "/catalog",
+      search: { q: typeof q === "string" ? q : undefined, focus: true },
+      replace: true,
+    });
+  },
+});
+
 const productRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/product/$productId",
@@ -84,8 +108,9 @@ const supportRoute = route("/support", registered(SupportPage));
 
 export const routeTree = rootRoute.addChildren([
   homeRoute,
-  searchRoute,
+  catalogRoute,
   categoryRoute,
+  searchRoute,
   productRoute,
   orderRoute,
   payRoute,

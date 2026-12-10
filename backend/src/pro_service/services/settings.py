@@ -67,7 +67,7 @@ class RuntimeSettings(BaseModel):
     payment_methods: list[PaymentMethod] = Field(
         default_factory=lambda: [PaymentMethod.PAYME, PaymentMethod.CLICK]
     )
-    custom_emoji_enabled: bool = False
+    custom_emoji_enabled: bool = True
     low_stock_alerts: bool = True
     maintenance_mode: bool = False
 

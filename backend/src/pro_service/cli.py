@@ -7,10 +7,12 @@ import asyncio
 import sys
 from collections.abc import Awaitable, Callable
 
+from sqlalchemy import select
+
 from pro_service.core.config import get_settings
 from pro_service.core.container import Container
 from pro_service.core.logging import get_logger, setup_logging
-from pro_service.db.models import Admin, User
+from pro_service.db.models import Admin, Product, User
 from pro_service.domain.enums import AdminRole
 from pro_service.seed.seeder import seed
 
@@ -51,6 +53,99 @@ async def cmd_create_admin(c: Container, *, user_id: int, role: str) -> int:
     return 0
 
 
+async def cmd_emoji_check(c: Container, *, send_to: list[int]) -> int:
+    """Verify every custom emoji id with Telegram; optionally send a showcase message."""
+    from html import escape
+
+    from aiogram.exceptions import TelegramAPIError
+    from aiogram.methods import GetCustomEmojiStickers
+
+    from pro_service.bot.app import create_bot
+    from pro_service.core.emoji import DEFAULT_EMOJI
+
+    async with c.uow() as uow:
+        entries = {e.key: e for e in await uow.emoji.all()}
+        categories = list(await uow.categories.list(active_only=False))
+        products = list((await uow.session.execute(select(Product))).scalars())
+    ids: dict[str, tuple[str, str]] = {}
+    for key, definition in DEFAULT_EMOJI.items():
+        entry = entries.get(key)
+        cid = (entry.custom_emoji_id if entry else None) or definition.custom_emoji_id
+        if cid:
+            ids[key] = (cid, entry.fallback if entry else definition.fallback)
+    services: dict[str, tuple[str, str]] = {}
+    for product in products:
+        if product.custom_emoji_id and product.service not in services:
+            services[product.service] = (product.custom_emoji_id, product.emoji)
+
+    bot = create_bot(c.settings)
+    try:
+        unique = sorted({cid for cid, _ in ids.values()} | {cid for cid, _ in services.values()})
+        found: set[str] = set()
+        for i in range(0, len(unique), 200):
+            stickers = await bot(GetCustomEmojiStickers(custom_emoji_ids=unique[i : i + 200]))
+            found |= {s.custom_emoji_id for s in stickers if s.custom_emoji_id}
+        missing = [k for k, (cid, _) in ids.items() if cid not in found]
+        print(
+            f"custom emoji: {len(unique)} ids, {len(found)} verified, missing: {missing or 'none'}"
+        )
+
+        def tg(cid: str, fallback: str) -> str:
+            return f'<tg-emoji emoji-id="{escape(cid)}">{fallback}</tg-emoji>'
+
+        groups: dict[str, list[str]] = {}
+        for key, (cid, fallback) in ids.items():
+            groups.setdefault(key.split(".")[0], []).append(
+                f"{tg(cid, fallback)} <code>{key}</code>"
+            )
+        brand_lines = [
+            f"{tg(cid, fb)} {escape(svc)}" for svc, (cid, fb) in sorted(services.items())
+        ]
+        cat_lines = [
+            f"{tg(cat.custom_emoji_id, cat.emoji)} {escape(cat.slug)}"
+            for cat in categories
+            if cat.custom_emoji_id
+        ]
+        titles = {
+            "menu": "Menu",
+            "nav": "Navigation",
+            "shop": "Shop",
+            "pay": "Payment",
+            "status": "Status",
+            "misc": "Misc",
+            "medal": "Medals",
+            "admin": "Admin",
+            "cat": "Category keys",
+            "brand": "Brand keys",
+        }
+        chunks = ["<b>Pro Service · premium emoji check</b>"]
+        chunks += [f"<b>{titles.get(g, g)}</b>\n" + "\n".join(lines) for g, lines in groups.items()]
+        chunks.append("<b>Products (by service)</b>\n" + "\n".join(brand_lines))
+        chunks.append("<b>Categories</b>\n" + "\n".join(cat_lines))
+        # Telegram allows up to 100 custom emoji per message: send in parts.
+        parts: list[str] = []
+        current: list[str] = []
+        for chunk in chunks:
+            if sum(x.count("<tg-emoji") for x in current) + chunk.count("<tg-emoji") > 90:
+                parts.append("\n\n".join(current))
+                current = []
+            current.append(chunk)
+        parts.append("\n\n".join(current))
+        for chat_id in send_to:
+            try:
+                for part in parts:
+                    await bot.send_message(chat_id, part)
+            except TelegramAPIError as exc:
+                print(
+                    f"showcase NOT sent to {chat_id}: {exc.message} (has the user started the bot?)"
+                )
+                continue
+            print(f"showcase sent to {chat_id} ({len(parts)} messages)")
+    finally:
+        await bot.session.close()
+    return 1 if missing else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     settings = get_settings()
     setup_logging(settings.log_level, json=False)
@@ -64,6 +159,11 @@ def main(argv: list[str] | None = None) -> int:
     p_admin.add_argument("user_id", type=int)
     p_admin.add_argument("--role", choices=[r.value for r in AdminRole], default=AdminRole.ADMIN)
 
+    p_emoji = sub.add_parser("emoji-check", help="verify custom emoji ids with Telegram")
+    p_emoji.add_argument(
+        "--send", type=int, action="append", default=[], help="chat id to send a showcase to"
+    )
+
     args = parser.parse_args(argv)
     if args.command == "seed":
         return asyncio.run(_with_container(lambda c: cmd_seed(c, no_stock=args.no_stock)))
@@ -71,6 +171,8 @@ def main(argv: list[str] | None = None) -> int:
         return asyncio.run(
             _with_container(lambda c: cmd_create_admin(c, user_id=args.user_id, role=args.role))
         )
+    if args.command == "emoji-check":
+        return asyncio.run(_with_container(lambda c: cmd_emoji_check(c, send_to=args.send)))
     parser.print_help()
     return 1
 

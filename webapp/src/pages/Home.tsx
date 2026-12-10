@@ -1,15 +1,36 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
+import clsx from "clsx";
 import { motion } from "framer-motion";
+import {
+  ChevronRight,
+  CalendarClock,
+  FlaskConical,
+  Headset,
+  MessageCircle,
+  Search,
+  ShieldCheck,
+  Star,
+  Trophy,
+  Zap,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { categoryIcon } from "@/lib/brands";
 import { ProductTile } from "@/components/ProductCard";
 import { Badge, ErrorState, SectionTitle, Skeleton } from "@/components/ui";
 import { keys, useConfig, useMe } from "@/hooks/queries";
 import { api } from "@/lib/api";
 import { haptic, openLink } from "@/lib/telegram";
 import type { Banner } from "@/lib/types";
+
+const QUICK = [
+  { to: "/subscriptions", icon: CalendarClock, key: "quick_subscriptions" },
+  { to: "/referral", icon: Trophy, key: "quick_referral" },
+  { to: "/reviews", icon: Star, key: "quick_reviews" },
+  { to: "/support", icon: MessageCircle, key: "quick_support" },
+] as const;
 
 export function HomePage() {
   const { t } = useTranslation();
@@ -26,49 +47,47 @@ export function HomePage() {
   return (
     <div className="space-y-7">
       <header className="flex items-start justify-between gap-3">
-        <div>
+        <div className="min-w-0">
           <p className="text-sm text-muted">
             {t("home.greeting", { name: me.data?.first_name ?? "" })}
           </p>
           <h1 className="mt-0.5 text-[26px] leading-tight font-extrabold tracking-tight">
-            <span className="text-gradient">{config.data?.brand ?? "Pro Service"}</span>
+            {config.data?.brand ?? "Pro Service"}
           </h1>
-          <p className="mt-1 text-sm text-muted">{t("home.subtitle")}</p>
         </div>
-        {config.data?.test_mode && <Badge tone="warning">{t("common.test_mode")}</Badge>}
+        {config.data?.test_mode && (
+          <Badge tone="warning" icon={FlaskConical}>
+            {t("common.test_mode")}
+          </Badge>
+        )}
       </header>
 
       <button
-        onClick={() => void navigate({ to: "/search" })}
-        className="flex h-12 w-full items-center gap-3 rounded-2xl border border-line bg-surface px-4 text-left text-muted"
+        onClick={() => void navigate({ to: "/catalog", search: { focus: true } })}
+        className="flex h-12 w-full items-center gap-3 rounded-xl border border-line bg-surface px-4 text-left text-muted shadow-card"
       >
-        <span>🔎</span>
+        <Search className="size-[18px]" />
         {t("home.search")}
       </button>
 
       {banners.isPending ? (
-        <Skeleton className="h-36" />
+        <Skeleton className="h-36 rounded-card" />
       ) : (
         banners.data && banners.data.length > 0 && <Banners items={banners.data} />
       )}
 
       <div className="grid grid-cols-4 gap-2">
-        {(
-          [
-            ["/subscriptions", "💎", "quick_subscriptions"],
-            ["/referral", "🏆", "quick_referral"],
-            ["/reviews", "⭐", "quick_reviews"],
-            ["/support", "💬", "quick_support"],
-          ] as const
-        ).map(([to, icon, key]) => (
+        {QUICK.map(({ to, icon: Icon, key }) => (
           <Link
             key={to}
             to={to}
             onClick={() => haptic.tap()}
-            className="flex flex-col items-center gap-1.5 rounded-2xl border border-line bg-surface py-3 active:bg-surface-2"
+            className="flex flex-col items-center gap-2 rounded-card border border-line bg-surface px-1 py-3 shadow-card active:scale-[0.98]"
           >
-            <span className="text-xl">{icon}</span>
-            <span className="px-1 text-center text-[11px] leading-tight font-medium text-muted">
+            <span className="grid size-10 place-items-center rounded-xl bg-accent-soft text-accent">
+              <Icon className="size-5" />
+            </span>
+            <span className="text-center text-[11px] leading-tight font-semibold">
               {t(`home.${key}`)}
             </span>
           </Link>
@@ -76,61 +95,86 @@ export function HomePage() {
       </div>
 
       <section>
-        <SectionTitle>{t("home.categories")}</SectionTitle>
+        <SectionTitle
+          action={
+            <Link
+              to="/catalog"
+              className="inline-flex items-center text-sm font-semibold text-accent"
+            >
+              {t("home.see_all")}
+              <ChevronRight className="size-4" />
+            </Link>
+          }
+        >
+          {t("home.categories")}
+        </SectionTitle>
         {categories.isError ? (
           <ErrorState error={categories.error} onRetry={() => void categories.refetch()} />
         ) : (
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-2.5">
             {categories.isPending
-              ? Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-24" />)
-              : categories.data.map((c, i) => (
-                  <motion.div
-                    key={c.id}
-                    initial={{ opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: i * 0.03 }}
-                  >
-                    <Link
-                      to="/category/$categoryId"
-                      params={{ categoryId: String(c.id) }}
-                      onClick={() => haptic.tap()}
-                      className="flex h-24 flex-col justify-between rounded-card border border-line bg-surface p-4 active:bg-surface-2"
+              ? Array.from({ length: 6 }, (_, i) => (
+                  <Skeleton key={i} className="h-[68px] rounded-card" />
+                ))
+              : categories.data.map((c, i) => {
+                  const Icon = categoryIcon(c.slug);
+                  return (
+                    <motion.div
+                      key={c.id}
+                      initial={{ opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: i * 0.025 }}
                     >
-                      <span className="text-2xl">{c.emoji}</span>
-                      <div>
-                        <p className="leading-tight font-semibold">{c.name}</p>
-                        <p className="text-xs text-muted">
-                          {t("home.products_count", { count: c.product_count })}
-                        </p>
-                      </div>
-                    </Link>
-                  </motion.div>
-                ))}
+                      <Link
+                        to="/catalog"
+                        search={{ category: c.id }}
+                        onClick={() => haptic.tap()}
+                        className="flex items-center gap-3 rounded-card border border-line bg-surface p-3 shadow-card active:scale-[0.99]"
+                      >
+                        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent">
+                          <Icon className="size-5" />
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block truncate text-sm font-semibold">{c.name}</span>
+                          <span className="block text-xs text-muted">
+                            {t("home.products_count", { count: c.product_count })}
+                          </span>
+                        </span>
+                      </Link>
+                    </motion.div>
+                  );
+                })}
           </div>
         )}
       </section>
 
       <section>
         <SectionTitle>{t("home.popular")}</SectionTitle>
-        <div className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 pb-1">
+        <div className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 pb-2">
           {popular.isPending
             ? Array.from({ length: 3 }, (_, i) => (
-                <Skeleton key={i} className="h-48 w-40 shrink-0" />
+                <Skeleton key={i} className="h-48 w-[152px] shrink-0 rounded-card" />
               ))
             : popular.data?.items.map((p) => <ProductTile key={p.id} product={p} />)}
         </div>
       </section>
 
-      <section className="grid grid-cols-3 gap-2 text-center text-xs text-muted">
-        <div className="rounded-2xl border border-line p-3">
-          🛡️<p className="mt-1">{t("home.guarantee")}</p>
-        </div>
-        <div className="rounded-2xl border border-line p-3">
-          ⚡<p className="mt-1">{t("home.instant")}</p>
-        </div>
-        <div className="rounded-2xl border border-line p-3">
-          💬<p className="mt-1">{t("home.support_24")}</p>
-        </div>
+      <section className="grid grid-cols-3 gap-2">
+        {(
+          [
+            [ShieldCheck, "guarantee"],
+            [Zap, "instant"],
+            [Headset, "support_24"],
+          ] as const
+        ).map(([Icon, key]) => (
+          <div
+            key={key}
+            className="flex flex-col items-center gap-1.5 rounded-card bg-surface-2 p-3 text-center"
+          >
+            <Icon className="size-5 text-accent" />
+            <p className="text-[11px] leading-tight font-medium text-muted">{t(`home.${key}`)}</p>
+          </div>
+        ))}
       </section>
     </div>
   );
@@ -172,8 +216,13 @@ function Banners({ items }: { items: Banner[] }) {
           <button
             key={b.id}
             onClick={() => open(b)}
-            className="relative h-36 w-full shrink-0 snap-center overflow-hidden rounded-card p-5 text-left"
-            style={{ background: b.gradient }}
+            className={clsx(
+              "relative h-36 w-full shrink-0 snap-center overflow-hidden rounded-card p-5 text-left",
+              isTailwindGradient(b.gradient) ? ["bg-linear-135", b.gradient] : "gradient-accent",
+            )}
+            style={
+              isTailwindGradient(b.gradient) || !b.gradient ? undefined : { background: b.gradient }
+            }
           >
             {b.image_url && (
               <img
@@ -183,11 +232,12 @@ function Banners({ items }: { items: Banner[] }) {
               />
             )}
             <div className="relative">
-              <p className="text-xl leading-tight font-extrabold text-white drop-shadow">
+              <p className="text-xl leading-tight font-extrabold text-white drop-shadow-sm">
                 {b.title}
               </p>
-              <p className="mt-1 max-w-[80%] text-sm text-white/85">{b.subtitle}</p>
+              <p className="mt-1 max-w-[80%] text-sm text-white/90">{b.subtitle}</p>
             </div>
+            <ChevronRight className="absolute right-4 bottom-4 size-5 text-white/80" />
           </button>
         ))}
       </div>
@@ -196,11 +246,15 @@ function Banners({ items }: { items: Banner[] }) {
           {items.map((b, i) => (
             <span
               key={b.id}
-              className={`h-1.5 rounded-full transition-all ${i === index ? "w-5 bg-text" : "w-1.5 bg-white/20"}`}
+              className={`h-1.5 rounded-full transition-all ${i === index ? "w-5 bg-accent" : "w-1.5 bg-line"}`}
             />
           ))}
         </div>
       )}
     </div>
   );
+}
+
+function isTailwindGradient(value: string): boolean {
+  return /^(from|via|to)-/.test(value);
 }

@@ -30,7 +30,13 @@ async def _promo(services: Services, order: Order) -> PromoCode | None:
 
 
 async def render_order(
-    event: Message | CallbackQuery, order: Order, *, ui: UI, services: Services, user: User
+    event: Message | CallbackQuery,
+    order: Order,
+    *,
+    ui: UI,
+    services: Services,
+    user: User,
+    new_message: bool = False,
 ) -> None:
     if order.status is OrderStatus.PENDING:
         settings = await services.container.runtime.get()
@@ -40,7 +46,11 @@ async def render_order(
     else:
         can_review = await services.reviews.can_review(user.id, order.id)
         screen = screens.order_detail(ui, order, can_review=can_review, back=Hist())
-    message = await present(event, screen, services=services, user_id=user.id)
+    if new_message:
+        assert event.bot is not None
+        message = await send(event.bot, user.id, *screen)
+    else:
+        message = await present(event, screen, services=services, user_id=user.id)
     if order.status is OrderStatus.PENDING:
         await services.checkout.remember_message(order.id, user.id, message.message_id)
 
@@ -53,7 +63,8 @@ async def buy(
     order = await services.checkout.create_order(
         user.id, callback_data.id, auto_renew=bool(callback_data.ar)
     )
-    await render_order(query, order, ui=ui, services=services, user=user)
+    # A created order is an event: new message; the product card stays as it was.
+    await render_order(query, order, ui=ui, services=services, user=user, new_message=True)
 
 
 @router.callback_query(Ord.filter(F.a.in_({"v", "d"})))
@@ -126,7 +137,14 @@ async def cancel_order(
     text = ui.t("order.cancelled", order_id=order.public_id)
     markup = kb(
         [
-            [ui.btn(ui.t("order.buy_again"), Prod(id=order.product_id, cat=-2), icon="shop.buy")],
+            [
+                ui.btn(
+                    ui.t("order.buy_again"),
+                    Prod(id=order.product_id, cat=-2),
+                    icon="shop.buy",
+                    style="success",
+                )
+            ],
             [ui.home()],
         ]
     )
@@ -146,7 +164,18 @@ async def ask_promo(
     await state.set_state(Promo.code)
     await state.update_data(order_id=callback_data.id)
     text, _ = prompt_screen(ui, ui.t("order.promo_prompt"))
-    markup = kb([[ui.btn(ui.t("common.cancel"), Ord(id=callback_data.id), icon="status.fail")]])
+    markup = kb(
+        [
+            [
+                ui.btn(
+                    ui.t("common.cancel"),
+                    Ord(id=callback_data.id),
+                    icon="status.fail",
+                    style="danger",
+                )
+            ]
+        ]
+    )
     await present(query, (text, markup), services=services, user_id=user.id)
 
 
@@ -211,7 +240,18 @@ async def find_order(
         order = await services.checkout.find_order(message.text or "", user.id)
     except AppError as exc:
         text = ui.t(f"errors.{exc.code}", **exc.params)
-        markup = kb([[ui.btn(ui.t("common.cancel"), Menu(to="history"), icon="status.fail")]])
+        markup = kb(
+            [
+                [
+                    ui.btn(
+                        ui.t("common.cancel"),
+                        Menu(to="history"),
+                        icon="status.fail",
+                        style="danger",
+                    )
+                ]
+            ]
+        )
         await present(
             message,
             (f"{text}\n\n{ui.t('history.find_prompt')}", markup),

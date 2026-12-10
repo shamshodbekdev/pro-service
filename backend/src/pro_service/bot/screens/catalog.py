@@ -28,8 +28,8 @@ def category_list(ui: UI, cats: list[CategoryView], total: int) -> tuple[str, In
     grid = [pairs[i : i + 2] for i in range(0, len(pairs), 2)]
     grid.append(
         [
-            ui.btn(f"{ui.t('catalog.all')} ({total})", Cat(id=0), icon="shop.all"),
-            ui.btn(ui.t("catalog.popular"), Cat(id=-1), icon="shop.sold"),
+            ui.btn(f"{ui.t('catalog.all')} ({total})", Cat(id=0), icon="shop.all", style="primary"),
+            ui.btn(ui.t("catalog.popular"), Cat(id=-1), icon="shop.sold", style="primary"),
         ]
     )
     grid.append(

@@ -4,7 +4,12 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from aiogram.types import InlineKeyboardMarkup, ReplyKeyboardMarkup
+from aiogram.types import (
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    KeyboardButton,
+    ReplyKeyboardMarkup,
+)
 
 from pro_service.bot.callbacks import Lang, Menu
 from pro_service.bot.ui import UI, kb
@@ -24,21 +29,37 @@ MENU_ITEMS: tuple[tuple[str, str, str], ...] = (
     ("language", "menu.language", "lang"),
 )
 
+# Reply keyboard: plain labels with fixed, ordinary emoji (never styled, never custom
+# emoji), so it looks the same in every client and matches what users type back.
+MENU_EMOJI: dict[str, str] = {
+    "subscriptions": "🛍",
+    "history": "🧾",
+    "profile": "👤",
+    "expiry": "⏳",
+    "reviews": "⭐️",
+    "contest": "🏆",
+    "rating": "📊",
+    "language": "🌐",
+    "support": "💬",
+}
+MENU_LAYOUT: tuple[tuple[str, ...], ...] = (
+    ("subscriptions",),
+    ("history", "profile"),
+    ("expiry",),
+    ("reviews", "contest"),
+    ("rating", "language"),
+    ("support",),
+)
+
 LANG_LABELS = {Language.UZ: "🇺🇿 O'zbekcha", Language.RU: "🇷🇺 Русский", Language.EN: "🇬🇧 English"}
 
 
+def menu_label(ui: UI, key: str) -> str:
+    return f"{MENU_EMOJI[key]} {ui.t(f'menu.{key}')}"
+
+
 def main_keyboard(ui: UI) -> ReplyKeyboardMarkup:
-    buttons = [
-        ui.reply_btn(
-            ui.t(f"menu.{key}"), icon=icon, style="primary" if key == "subscriptions" else None
-        )
-        for key, icon, _ in MENU_ITEMS
-    ]
-    rows = [buttons[i : i + 2] for i in range(0, len(buttons), 2)]
-    if ui.miniapp:
-        rows[-1].append(
-            ui.reply_btn(ui.t("menu.webapp"), icon="menu.webapp", web_app=ui.webapp_url())
-        )
+    rows = [[KeyboardButton(text=menu_label(ui, key)) for key in row] for row in MENU_LAYOUT]
     return ReplyKeyboardMarkup(
         keyboard=rows,
         resize_keyboard=True,
@@ -56,6 +77,22 @@ def welcome_text(ui: UI) -> str:
     )
 
 
+def shop_button(ui: UI) -> InlineKeyboardButton:
+    return ui.btn(
+        ui.t("menu.webapp"),
+        web_app=ui.webapp_url(),
+        style="success",
+        custom_emoji_id=ui.emoji.custom_id("menu.webapp") or None,
+        fallback_emoji="🛍",
+    )
+
+
+def welcome(ui: UI) -> tuple[str, InlineKeyboardMarkup | None]:
+    """/start greeting with the «🛍 Open shop» Mini App button right under it."""
+    markup = kb([[shop_button(ui)]]) if ui.miniapp else None
+    return welcome_text(ui), markup
+
+
 def hub(ui: UI) -> tuple[str, InlineKeyboardMarkup]:
     """Inline version of the main menu, used by every «Home» button (edits in place)."""
     buttons = [
@@ -63,22 +100,13 @@ def hub(ui: UI) -> tuple[str, InlineKeyboardMarkup]:
             ui.t(f"menu.{key}"),
             Menu(to=target),
             icon=icon,
-            style="primary" if key == "subscriptions" else None,
+            style="primary",
         )
         for key, icon, target in MENU_ITEMS
     ]
     rows = [buttons[:1], *[buttons[i : i + 2] for i in range(1, len(buttons), 2)]]
     if ui.miniapp:
-        rows.append(
-            [
-                ui.btn(
-                    ui.t("menu.webapp"),
-                    icon="menu.webapp",
-                    web_app=ui.webapp_url(),
-                    style="success",
-                )
-            ]
-        )
+        rows.insert(0, [shop_button(ui)])
     return welcome_text(ui), kb(rows)
 
 
@@ -113,5 +141,7 @@ def menu_lookup(ui_by_lang: Sequence[UI]) -> dict[str, str]:
         for key, icon, target in MENU_ITEMS:
             label = ui.t(f"menu.{key}")
             lookup[label] = target
+            lookup[menu_label(ui, key)] = target
             lookup[f"{ui.emoji.fallback(icon)} {label}"] = target
+            lookup[f"{MENU_EMOJI[key].rstrip(chr(0xFE0F))} {label}"] = target
     return lookup

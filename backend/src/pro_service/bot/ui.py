@@ -6,7 +6,6 @@ only for new events (delivery, notifications) or when editing is impossible.
 
 from __future__ import annotations
 
-import contextlib
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -219,12 +218,28 @@ def _uses_custom_emoji(text: str, markup: Markup) -> bool:
 
 
 class EmojiFallback:
-    """Called when Telegram rejects custom emoji: disables them globally (ADR-0004)."""
+    """Called when Telegram rejects custom emoji.
+
+    Each rejected message is re-sent without custom emoji right away. Only repeated
+    rejections in a row (the bot lost the right to use them) switch custom emoji off
+    globally, so one mistyped id in the admin panel can't disable them for everyone
+    (ADR-0004, ADR-0011).
+    """
 
     callback: Any = None
+    threshold = 3
+    _strikes = 0
+
+    @classmethod
+    def success(cls) -> None:
+        cls._strikes = 0
 
     @classmethod
     async def trigger(cls) -> None:
+        cls._strikes += 1
+        if cls._strikes < cls.threshold:
+            return
+        cls._strikes = 0
         if cls.callback is not None:
             try:
                 await cls.callback()
@@ -234,7 +249,10 @@ class EmojiFallback:
 
 async def send(bot: Bot, chat_id: int, text: str, markup: Markup = None, **kwargs: Any) -> Message:
     try:
-        return await bot.send_message(chat_id, text, reply_markup=markup, **kwargs)
+        message = await bot.send_message(chat_id, text, reply_markup=markup, **kwargs)
+        if _uses_custom_emoji(text, markup):
+            EmojiFallback.success()
+        return message
     except TelegramBadRequest as exc:
         if _uses_custom_emoji(text, markup) and _is_emoji_error(exc):
             log.warning("emoji.custom_rejected", error=exc.message)
@@ -263,9 +281,10 @@ async def show(
                     assert clean_markup is None or isinstance(clean_markup, InlineKeyboardMarkup)
                     return await show(event, clean, clean_markup)
                 log.debug("show.edit_failed", error=exc.message)
-        # Media message or not editable any more: replace it.
-        with contextlib.suppress(TelegramBadRequest):
-            await message.delete()
+        elif message.caption is not None or message.photo:
+            # A media message can't become a text screen; never delete it, send a new one.
+            log.debug("show.media_message")
+        # Not editable (too old, media, deleted by the user): a new message, old one stays.
         assert event.bot is not None
         return await send(event.bot, message.chat.id, text, markup)
     assert isinstance(event, Message)

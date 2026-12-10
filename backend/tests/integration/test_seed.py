@@ -33,3 +33,38 @@ async def test_seed_is_idempotent(uow_factory: UowFactory, secret_box: SecretBox
         canva = (await uow.session.execute(canva_q)).scalar_one()
         assert canva.price_tiyin == 100_000_00
         assert canva.discount_percent == 33
+
+
+async def test_seed_fills_emoji_ids_without_overwriting_admin_edits(
+    uow_factory: UowFactory, secret_box: SecretBox
+) -> None:
+    from pro_service.core.emoji_packs import PACK_IDS
+    from pro_service.db.models import Category, EmojiEntry
+
+    async with uow_factory() as uow:
+        await seed(uow, secret_box, with_stock=False)
+    async with uow_factory() as uow:
+        s = uow.session
+        wave = (
+            await s.execute(select(EmojiEntry).where(EmojiEntry.key == "misc.wave"))
+        ).scalar_one()
+        assert wave.custom_emoji_id == PACK_IDS["misc.wave"]
+        ai = (await s.execute(select(Category).where(Category.slug == "ai"))).scalar_one()
+        assert ai.custom_emoji_id == PACK_IDS["cat.ai"]
+        canva = (
+            await s.execute(select(Product).where(Product.slug == "canva-edu-pro-1y"))
+        ).scalar_one()
+        assert canva.custom_emoji_id == PACK_IDS["brand.canva"]
+        # Admin edits: a custom id and a cleared entry.
+        wave.custom_emoji_id = "111"
+        ai.custom_emoji_id = "222"
+        await uow.commit()
+    async with uow_factory() as uow:
+        await seed(uow, secret_box, with_stock=False)
+    async with uow_factory() as uow:
+        s = uow.session
+        wave = (
+            await s.execute(select(EmojiEntry).where(EmojiEntry.key == "misc.wave"))
+        ).scalar_one()
+        ai = (await s.execute(select(Category).where(Category.slug == "ai"))).scalar_one()
+        assert (wave.custom_emoji_id, ai.custom_emoji_id) == ("111", "222")

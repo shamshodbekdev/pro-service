@@ -3,6 +3,7 @@ import clsx from "clsx";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { SendHorizontal } from "lucide-react";
 import { PageHeader } from "@/components/Layout";
 import { Badge, Button, ErrorState, ListSkeleton } from "@/components/ui";
 import { keys } from "@/hooks/queries";
@@ -41,7 +42,7 @@ export function SupportPage() {
 
   return (
     <div className="flex min-h-[calc(100vh-6rem)] flex-col">
-      <PageHeader title={`💬 ${t("support.title")}`} subtitle={t("support.hint")} />
+      <PageHeader title={t("support.title")} subtitle={t("support.hint")} />
       {current && (
         <div className="mb-3">
           <Badge tone={current.status === "answered" ? "success" : "neutral"}>
@@ -71,7 +72,7 @@ export function SupportPage() {
                 {m.sender === "admin" && (
                   <p className="mb-0.5 text-xs font-semibold text-accent-2">{t("support.admin")}</p>
                 )}
-                <p className="whitespace-pre-wrap">{m.text ?? (m.has_media ? "📎" : "")}</p>
+                <p className="whitespace-pre-wrap">{m.text ?? (m.has_media ? t("support.attachment") : "")}</p>
                 <p
                   className={clsx(
                     "mt-1 text-right text-[10px]",
@@ -86,7 +87,7 @@ export function SupportPage() {
         )}
         <div ref={bottom} />
       </div>
-      <div className="fixed inset-x-0 bottom-0 border-t border-line bg-bg/90 px-4 pt-3 pb-safe backdrop-blur-xl">
+      <div className="fixed inset-x-0 bottom-0 border-t border-line bg-surface/95 px-4 pt-3 pb-safe backdrop-blur-xl">
         <form
           className="mx-auto flex max-w-xl gap-2"
           onSubmit={(e) => {
@@ -104,12 +105,12 @@ export function SupportPage() {
           <Button
             type="submit"
             size="lg"
-            className="w-12 px-0"
+            className="w-12 shrink-0 px-0"
             disabled={!text.trim()}
             loading={send.isPending}
             aria-label={t("common.send")}
           >
-            ➤
+            <SendHorizontal className="size-5" />
           </Button>
         </form>
       </div>

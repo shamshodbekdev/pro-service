@@ -2,6 +2,7 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { Megaphone, Star } from "lucide-react";
 import { PageHeader } from "@/components/Layout";
 import { ReviewSheet } from "@/components/ReviewSheet";
 import {
@@ -38,7 +39,7 @@ export function ReviewsPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title={`⭐ ${t("reviews.title")}`} />
+      <PageHeader title={t("reviews.title")} />
       {reviewable.data && reviewable.data.length > 0 && (
         <section>
           <SectionTitle>{t("reviews.your_orders")}</SectionTitle>
@@ -65,7 +66,7 @@ export function ReviewsPage() {
               active={service === s.service}
               onClick={() => setService(s.service)}
             >
-              {s.name} · ★ {s.rating?.toFixed(1)}
+              {s.name} · {s.rating?.toFixed(1)}
             </Chip>
           ))}
         </div>
@@ -75,7 +76,7 @@ export function ReviewsPage() {
       ) : list.isError ? (
         <ErrorState error={list.error} onRetry={() => void list.refetch()} />
       ) : list.data.pages[0]?.total === 0 ? (
-        <Empty icon="⭐" title={t("reviews.empty")} />
+        <Empty icon={Star} title={t("reviews.empty")} />
       ) : (
         <div className="space-y-2.5">
           {list.data.pages
@@ -87,7 +88,7 @@ export function ReviewsPage() {
                   <Stars value={r.rating} />
                 </div>
                 <p className="mt-0.5 text-xs text-muted">{r.product_name}</p>
-                {r.text && <p className="mt-2 text-sm text-text/85">{r.text}</p>}
+                {r.text && <p className="mt-2 text-sm">{r.text}</p>}
                 <p className="mt-2 text-xs text-muted">{f.date(r.created_at)}</p>
               </Card>
             ))}
@@ -105,7 +106,8 @@ export function ReviewsPage() {
       )}
       {config.data?.reviews_channel_url && (
         <Button variant="secondary" block onClick={() => openLink(config.data.reviews_channel_url)}>
-          📣 {t("reviews.channel")}
+          <Megaphone className="size-[18px]" />
+          {t("reviews.channel")}
         </Button>
       )}
       <ReviewSheet order={reviewing} onClose={() => setReviewing(null)} />

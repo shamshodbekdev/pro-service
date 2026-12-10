@@ -2,8 +2,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
+import { CalendarClock, RefreshCw } from "lucide-react";
 import { PageHeader } from "@/components/Layout";
-import { ServiceIcon } from "@/components/ProductCard";
+import { BrandLogo } from "@/components/brand";
 import {
   Badge,
   Button,
@@ -33,7 +34,7 @@ export function SubscriptionsPage() {
         <ErrorState error={subs.error} onRetry={() => void subs.refetch()} />
       ) : subs.data.length === 0 ? (
         <Empty
-          icon="💎"
+          icon={CalendarClock}
           title={t("subs.empty")}
           hint={t("orders.empty_hint")}
           action={
@@ -72,7 +73,11 @@ function SubscriptionCard({ sub }: { sub: Subscription }) {
   return (
     <Card>
       <div className="flex items-center gap-3">
-        <ServiceIcon product={sub.product} />
+        <BrandLogo
+          service={sub.product.service}
+          name={sub.product.service_name}
+          imageUrl={sub.product.image_url}
+        />
         <div className="min-w-0 flex-1">
           <p className="truncate font-semibold">{sub.product.name}</p>
           <p className="text-xs text-muted">
@@ -86,31 +91,29 @@ function SubscriptionCard({ sub }: { sub: Subscription }) {
           <span className={soon ? "font-semibold text-warning" : "text-muted"}>
             {t("subs.days_left", { count: sub.days_left })}
           </span>
-          <span className="text-muted">{Math.round(sub.progress * 100)}%</span>
         </div>
-        <Progress value={sub.progress} tone={soon ? "warning" : "accent"} />
+        <Progress value={1 - sub.progress} tone={soon ? "warning" : "accent"} />
       </div>
-      <div className="mt-4 flex items-center justify-between gap-3">
-        {sub.auto_renew_available ? (
-          <label className="flex items-center gap-3 text-sm">
-            <Toggle
-              checked={sub.auto_renew}
-              disabled={toggle.isPending}
-              onChange={(v) => toggle.mutate(v)}
-              label={t("subs.auto_renew")}
-            />
-            {t("subs.auto_renew")}
-          </label>
-        ) : (
-          <span />
-        )}
+      {sub.auto_renew_available && (
+        <div className="mt-4 flex items-center justify-between gap-3 border-t border-line pt-3">
+          <span className="text-sm font-medium">{t("subs.auto_renew")}</span>
+          <Toggle
+            checked={sub.auto_renew}
+            disabled={toggle.isPending}
+            onChange={(v) => toggle.mutate(v)}
+            label={t("subs.auto_renew")}
+          />
+        </div>
+      )}
+      <div className="mt-3">
         <Button
-          size="sm"
-          variant={soon ? "primary" : "secondary"}
+          block
+          variant={soon ? "success" : "soft"}
           loading={renew.isPending}
           onClick={() => renew.mutate()}
         >
-          🔄 {t("subs.renew")} · {f.money(sub.price)}
+          <RefreshCw className="size-4" />
+          {t("subs.renew")} · {f.money(sub.price)}
         </Button>
       </div>
     </Card>
