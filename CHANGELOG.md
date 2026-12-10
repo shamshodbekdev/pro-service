@@ -6,6 +6,32 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.5] - 2026-12-10
+
+### Changed
+- The bot behaves like an ordinary Telegram bot: messages are never deleted, inline
+  buttons edit only their own message, every callback is answered, and important events
+  are always new messages. Old order buttons are removed after payment (ADR-0011).
+- Plain persistent reply keyboard with the new seven-row layout (uz/ru/en).
+- Inline buttons coloured by meaning (success/danger/primary; Back unstyled).
+- `/start` welcome has an "Open shop" Mini App button.
+- Premium custom emoji are on by default, with 63 verified ids for menus, statuses,
+  categories and brands. Custom emoji are turned off only after three rejections in a row.
+- Mini App redesign: light and dark themes (System/Light/Dark in Profile, remembered
+  per user), real brand logos, lucide icons, a bottom tab bar with a new Catalog tab
+  (search, category chips, sorting), skeletons, and a sticky price and buy bar.
+
+### Added
+- `pro-service emoji-check [--send CHAT_ID]` command.
+- `backend/scripts/demo_api.py` and `npm run screenshots`. Screenshots are in
+  `docs/screenshots/`.
+- Tests: no `deleteMessage`, all callbacks answered, keyboard layout and styles, emoji
+  registry and fallback, seeder emoji ids.
+
+### Fixed
+- Banner gradients (stored as Tailwind classes) now render in the Mini App.
+- The subscription progress bar shows time left, matching the bot.
+
 ## [0.3.0] - 2026-12-10
 
 ### Added

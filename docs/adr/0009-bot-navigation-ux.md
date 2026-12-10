@@ -1,6 +1,7 @@
 # 0009. Bot navigation: edit in place, one live screen, events as new messages
 
-- Status: Accepted
+- Status: Partly superseded by [ADR-0011](0011-premium-emoji-and-ordinary-bot-ux.md):
+  the bot no longer deletes messages or tracks one live screen
 - Date: 2026-12-10
 
 ## Context

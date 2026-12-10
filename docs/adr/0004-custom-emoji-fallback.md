@@ -1,6 +1,6 @@
 # 0004. Custom (premium) emoji with automatic fallback
 
-- Status: Accepted
+- Status: Accepted, amended by [ADR-0011](0011-premium-emoji-and-ordinary-bot-ux.md)
 - Date: 2026-12-10
 
 ## Context
