@@ -19,7 +19,7 @@ from pro_service.bot.onboarding import (
     pop_payload,
 )
 from pro_service.bot.states import Registration
-from pro_service.bot.ui import UI
+from pro_service.bot.ui import UI, show
 from pro_service.core.exceptions import AppError
 from pro_service.db.models import User
 from pro_service.services.accounts import validate_name
@@ -93,10 +93,11 @@ async def choose_language(
         await continue_onboarding(query, user=user, ui=ui, services=services, state=state)
         return
     if isinstance(query.message, Message):
-        await query.message.delete()
+        # Keep the picker in history, but retire its buttons.
+        await show(query, ui.t("lang.changed"), None)
     assert query.bot is not None
     if was_selected:
-        await send_main_menu(query.bot, user.id, ui, text=ui.t("lang.changed"))
+        await send_main_menu(query.bot, user.id, ui, text=ui.t("menu.home_hint"))
     else:
         await _finish(query, user, ui, services, state)
 

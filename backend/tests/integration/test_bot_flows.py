@@ -7,6 +7,7 @@ callback data within 64 bytes, in all three languages.
 from __future__ import annotations
 
 import itertools
+from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 from typing import Any
 
@@ -15,14 +16,14 @@ import pytest
 from aiogram import Bot
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
-from aiogram.methods import (
-    SendMessage,
-)
+from aiogram.methods import EditMessageReplyMarkup, EditMessageText, SendMessage
 from aiogram.types import (
     CallbackQuery,
     Chat,
     Contact,
+    InlineKeyboardMarkup,
     Message,
+    ReplyKeyboardMarkup,
     Update,
     User,
 )
@@ -30,6 +31,7 @@ from sqlalchemy import select
 
 from pro_service.bot.app import build_dispatcher
 from pro_service.bot.callbacks import Buy, Cat, Lang, Menu, Ord, Pay, Prod, Rev, Ticket
+from pro_service.bot.middlewares.callback_answer import install_answer_tracker
 from pro_service.bot.notifier import Notifier
 from pro_service.core.config import Settings
 from pro_service.core.container import Container
@@ -54,6 +56,9 @@ class Harness:
         self.bot = Bot(
             "42:TEST", session=session, default=DefaultBotProperties(parse_mode=ParseMode.HTML)
         )
+        install_answer_tracker(self.bot)
+        self.clicked: list[str] = []
+        self.clicked_data: dict[str, str] = {}
         self.notifier = Notifier(self.bot, services)
         services.checkout.post_payment_hooks[:] = [self.notifier.on_payment]
         self.dp = build_dispatcher(services, self.notifier, throttle_limit=10_000)
@@ -82,8 +87,11 @@ class Harness:
         msg = Message(
             message_id=999, date=datetime.now(UTC), chat=Chat(id=uid, type="private"), text="screen"
         )
+        query_id = str(next(self.update_ids))
+        self.clicked.append(query_id)
+        self.clicked_data[query_id] = data
         query = CallbackQuery(
-            id=str(next(self.update_ids)),
+            id=query_id,
             from_user=self.tg_user(uid, lang),
             chat_instance="ci",
             data=data,
@@ -115,7 +123,7 @@ async def harness(
     uow_factory: UowFactory,
     settings: Settings,
     secret_box: SecretBox,
-) -> Harness:
+) -> AsyncIterator[Harness]:
     """One dispatcher per process (aiogram routers are module singletons), fresh data per test."""
     global _HARNESS
     if _HARNESS is None:
@@ -133,11 +141,16 @@ async def harness(
     h = _HARNESS
     await h.services.container.redis.flushall()
     h.services.emoji.invalidate()
-    h.session.requests.clear()
+    h.session.reset()
+    h.clicked.clear()
     h.session.member_status = "member"
     async with uow_factory() as uow:
         await seed(uow, secret_box)
-    return h
+    yield h
+    # Behaves like an ordinary bot: nothing is ever deleted, no button keeps spinning.
+    assert h.session.deleted == []
+    missing = set(h.clicked) - h.session.answered_ids
+    assert not missing, f"unanswered callback queries: {sorted(h.clicked_data[i] for i in missing)}"
 
 
 def t(key: str, lang: str, **kw: Any) -> str:
@@ -187,6 +200,11 @@ async def test_full_customer_journey(harness: Harness, lang: str) -> None:
         order_page, _ = await uow.orders.list_for_user(uid)
     order = order_page[0]
     assert t("order.choose_method", lang) in h.session.texts()[-1]
+    # The created order is a new message; the product card is left untouched.
+    assert isinstance(h.session.requests[-1], SendMessage) or any(
+        isinstance(r, SendMessage) and t("order.choose_method", lang) in r.text
+        for r in h.session.requests[-3:]
+    )
     await h.click(uid, Ord(id=order.id, a="pm").pack(), lang=lang)
     assert "TEST" in h.session.texts()[-1] or "ТЕСТ" in h.session.texts()[-1]
     async with h.services.container.uow() as uow:
@@ -198,7 +216,10 @@ async def test_full_customer_journey(harness: Harness, lang: str) -> None:
     delivery = [
         r for r in h.session.sent_to(uid) if isinstance(r, SendMessage) and r.protect_content
     ]
-    assert delivery and "proservice.test" in delivery[0].text
+    assert any("proservice.test" in d.text for d in delivery)
+    # The payment result is new messages; the order message only loses its stale buttons.
+    assert not any(isinstance(r, EditMessageText) for r in h.session.requests)
+    assert any(isinstance(r, EditMessageReplyMarkup) for r in h.session.requests)
     assert any(int(r.chat_id) == ADMIN_ID for r in h.session.sent_to(ADMIN_ID))
 
     # History, find by id (valid + invalid), credentials again.
@@ -269,7 +290,7 @@ async def test_referral_and_promo_and_language_switch(harness: Harness) -> None:
 
     # Language switch re-sends the main keyboard in the new language.
     await h.click(7002, Lang(code="en").pack(), lang="ru")
-    assert t("lang.changed", "en") in h.session.texts()[-1]
+    assert any(t("lang.changed", "en") in x for x in h.session.texts()[-2:])
     user = await h.services.accounts.get(7002)
     assert user is not None and user.language == "en"
 
@@ -307,3 +328,49 @@ async def test_unregistered_user_is_sent_to_onboarding(harness: Harness) -> None
     assert t("reg.phone_foreign", "uz") in h.session.texts()[-1]
     user = await h.services.accounts.get(9001)
     assert user is not None and not user.is_registered
+
+
+async def test_start_keyboard_layout_and_shop_button(
+    harness: Harness, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    h = harness
+    container = h.services.container
+    monkeypatch.setattr(
+        container,
+        "settings",
+        container.settings.model_copy(
+            update={"miniapp_enabled": True, "public_base_url": "https://shop.example"}
+        ),
+    )
+    await h.register(7100, "uz")
+    start = len(h.session.requests)
+    await h.message(7100, "/start")
+    sent = [r for r in h.session.requests[start:] if isinstance(r, SendMessage)]
+    keyboards = [r.reply_markup for r in sent if isinstance(r.reply_markup, ReplyKeyboardMarkup)]
+    assert keyboards, "main keyboard was not sent"
+    layout = [[b.text for b in row] for row in keyboards[-1].keyboard]
+    assert layout == [
+        ["🛍 Obunalar"],
+        ["🧾 Xaridlar tarixi", "👤 Profil"],
+        ["⏳ Obunam qachon tugaydi?"],
+        ["⭐️ Sharhlar", "🏆 Konkurs"],
+        ["📊 Reyting", "🌐 Til"],
+        ["💬 Admin bilan aloqa"],
+    ]
+    assert keyboards[-1].resize_keyboard and keyboards[-1].is_persistent
+    welcome = sent[-1]
+    assert '<tg-emoji emoji-id="' in welcome.text  # premium emoji in the greeting
+    assert isinstance(welcome.reply_markup, InlineKeyboardMarkup)
+    shop = welcome.reply_markup.inline_keyboard[0][0]
+    assert shop.web_app is not None and shop.web_app.url.startswith("https://shop.example")
+    assert shop.style == "success"
+    assert "Do'konni ochish" in shop.text
+
+    # Every label of every language opens its screen (keyboard taps send a new message).
+    for row in layout:
+        for label in row:
+            before = len(h.session.requests)
+            await h.message(7100, label)
+            new = h.session.requests[before:]
+            assert any(isinstance(r, SendMessage) for r in new), label
+            assert not any(isinstance(r, EditMessageText) for r in new), label

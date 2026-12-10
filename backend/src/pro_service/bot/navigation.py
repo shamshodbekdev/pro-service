@@ -2,11 +2,9 @@
 
 from __future__ import annotations
 
-import contextlib
 from collections.abc import Awaitable, Callable
 
 from aiogram import Bot
-from aiogram.exceptions import TelegramBadRequest
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
 
@@ -19,8 +17,6 @@ from pro_service.services.registry import Services
 
 Screen = tuple[str, InlineKeyboardMarkup]
 Builder = Callable[[UI, User, Services, Bot], Awaitable[Screen]]
-
-SCREEN_KEY = "ps:screen:{}"
 
 
 async def build_catalog(ui: UI, user: User, s: Services, bot: Bot) -> Screen:
@@ -82,7 +78,9 @@ BUILDERS: dict[str, Builder] = {
 
 
 def prompt_screen(ui: UI, text: str, back: str = "home") -> Screen:
-    return text, kb([[ui.btn(ui.t("common.cancel"), Menu(to=back), icon="status.fail")]])
+    return text, kb(
+        [[ui.btn(ui.t("common.cancel"), Menu(to=back), icon="status.fail", style="danger")]]
+    )
 
 
 async def open_screen(
@@ -94,8 +92,8 @@ async def open_screen(
     services: Services,
     state: FSMContext,
 ) -> None:
-    """Show ``target``. From a callback it edits in place; from a message it replaces the
-    previous navigation screen so the chat never fills up with stale menus."""
+    """Show ``target``: a callback edits the message that holds the button, a reply-keyboard
+    tap sends one new message. Nothing is ever deleted."""
     assert event.bot is not None
     await state.set_state(None)
     if target == "search":
@@ -115,23 +113,19 @@ async def open_screen(
 async def present(
     event: Message | CallbackQuery, screen: Screen, *, services: Services, user_id: int
 ) -> Message:
-    redis = services.container.redis
-    key = SCREEN_KEY.format(user_id)
-    if isinstance(event, Message):
-        previous = await redis.get(key)
-        message = await show(event, *screen)
-        if previous and previous.isdigit() and int(previous) != message.message_id:
-            assert event.bot is not None
-            with contextlib.suppress(TelegramBadRequest):
-                await event.bot.delete_message(event.chat.id, int(previous))
-    else:
-        message = await show(event, *screen)
-    await redis.set(key, str(message.message_id), ex=48 * 3600)
-    return message
+    return await show(event, *screen)
 
 
 async def send_main_menu(bot: Bot, chat_id: int, ui: UI, *, text: str | None = None) -> None:
-    await send(bot, chat_id, text or home.welcome_text(ui), home.main_keyboard(ui))
+    """Install the reply keyboard, then greet with the «Open shop» button under the text.
+
+    A message carries either a reply keyboard or inline buttons, so this takes two messages.
+    """
+    if text is not None:
+        await send(bot, chat_id, text, home.main_keyboard(ui))
+        return
+    await send(bot, chat_id, ui.t("menu.home_hint"), home.main_keyboard(ui))
+    await send(bot, chat_id, *home.welcome(ui))
 
 
 async def open_product(
@@ -144,7 +138,4 @@ async def open_product(
     except AppError:
         return
     text, markup = catalog.product_card(ui, view, cat=-2, page=1, auto_renew=False)
-    message = await send(bot, chat_id, text, markup)
-    await services.container.redis.set(
-        SCREEN_KEY.format(user.id), str(message.message_id), ex=48 * 3600
-    )
+    await send(bot, chat_id, text, markup)

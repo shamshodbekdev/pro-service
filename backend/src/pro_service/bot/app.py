@@ -21,6 +21,10 @@ from aiogram.types import (
 from aiogram.webhook.aiohttp_server import SimpleRequestHandler, setup_application
 from aiohttp import web
 
+from pro_service.bot.middlewares.callback_answer import (
+    CallbackAnswerMiddleware,
+    install_answer_tracker,
+)
 from pro_service.bot.middlewares.context import ContextMiddleware
 from pro_service.bot.middlewares.gate import GateMiddleware
 from pro_service.bot.middlewares.throttling import ThrottlingMiddleware
@@ -48,10 +52,12 @@ log = get_logger(__name__)
 
 
 def create_bot(settings: Settings) -> Bot:
-    return Bot(
+    bot = Bot(
         settings.bot_token.get_secret_value(),
         default=DefaultBotProperties(parse_mode=ParseMode.HTML, link_preview_is_disabled=True),
     )
+    install_answer_tracker(bot)
+    return bot
 
 
 def build_dispatcher(
@@ -66,6 +72,7 @@ def build_dispatcher(
     dp = Dispatcher(storage=storage)
     context = ContextMiddleware(services, notifier)
     throttle = ThrottlingMiddleware(services.container.redis, limit=throttle_limit)
+    dp.callback_query.outer_middleware(CallbackAnswerMiddleware())
     for observer in (dp.message, dp.callback_query):
         observer.outer_middleware(context)
         observer.outer_middleware(throttle)

@@ -120,6 +120,8 @@ def subscriptions(ui: UI, views: list[SubscriptionView]) -> tuple[str, InlineKey
         )
         if s.product.auto_renew_available:
             rows.append([toggle])
-    rows.append([ui.btn(ui.t("subs.buy_btn"), Menu(to="catalog"), icon="shop.buy")])
+    rows.append(
+        [ui.btn(ui.t("subs.buy_btn"), Menu(to="catalog"), icon="shop.buy", style="success")]
+    )
     rows.append([ui.home()])
     return "\n".join(lines).rstrip(), kb(rows)
