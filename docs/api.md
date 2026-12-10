@@ -58,3 +58,36 @@ registered in the bot (`403 not_registered` otherwise).
 
 Rate limits (per user): 120 requests/min overall; 10/min for orders, promo and tickets;
 5/min for reviews. Interactive docs are at `/api/docs` outside production.
+
+## Admin API
+
+All under `/api/v1/admin`, same `tma` authentication. The minimum role is in brackets
+(`S` support, `A` admin, `SA` super admin). Every change is written to the audit log.
+
+| Method | Path | Role | Purpose |
+|---|---|---|---|
+| GET | `/dashboard` | S | KPIs, 14-day revenue series, top products, low stock, counters |
+| GET | `/orders?status=&q=&user_id=&page=` | S | Orders (q: `BOT-123`, user id, @username, name) |
+| GET | `/orders/{id}` | S | Order with payments |
+| POST | `/orders/{id}/cancel` | A | Cancel a pending order (releases stock) |
+| POST | `/orders/{id}/refund` | A | Record a refund; cancels the subscription |
+| POST | `/orders/{id}/deliver` | A | Manual delivery of a paid order (`credentials`) |
+| PUT | `/orders/{id}/note` | S | Admin note |
+| GET/PATCH | `/products`, `/products/{id}` | S/A | List, edit (price in tiyin, flags, texts) |
+| POST | `/products` | A | Create a product |
+| POST | `/products/{id}/stock` | A | Add stock lines (encrypted, duplicates skipped) |
+| GET/PATCH | `/categories`, `/categories/{id}` | S/A | List, show/hide, rename |
+| GET | `/users?q=&banned=&page=`, `/users/{id}` | S | Users, user detail with stats |
+| POST | `/users/{id}/ban`, `/users/{id}/points` | A | Ban/unban, adjust points |
+| GET/PUT | `/admins` | SA | List, set role (`admin`/`support`/`null`) |
+| GET/POST/PUT | `/promos`, `/promos/{id}` | A | Promo codes |
+| GET/POST/PUT/DELETE | `/banners`, `/banners/{id}` | A | Home banners |
+| GET | `/reviews?status=` | S | Reviews |
+| POST | `/reviews/{id}/moderate` | A | Approve/reject |
+| GET | `/tickets?status=`, `/tickets/{id}/messages` | S | Support tickets |
+| POST | `/tickets/{id}/reply`, `/tickets/{id}/close` | S | Reply (sent by the bot), close |
+| GET | `/broadcasts`, `/broadcasts/audience?audience=&language=` | A | History, audience size |
+| POST | `/broadcasts`, `/broadcasts/{id}/cancel` | A | Queue (HTML text, up to 3 https buttons), stop |
+| GET/PATCH | `/settings` | A | Allow-listed runtime settings |
+| GET/PATCH | `/emoji`, `/emoji/{key}` | A | Emoji registry (custom emoji id, fallback) |
+| GET | `/audit?page=` | SA | Audit log |
