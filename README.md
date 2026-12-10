@@ -203,7 +203,7 @@ backups and **how to switch to the client's bot token** (edit `.env` and restart
 - [x] **Phase 3.5:** ordinary bot UX, premium emoji, Mini App redesign (light/dark)
 - [x] **Phase 4:** admin Mini App, admin bot features, notifications, broadcasts
 - [x] **Phase 5:** jobs, hardening, test coverage, docs, deploy scripts
-- [ ] **Phase 6:** production deploy (webhook, menu button), `v1.0.0-demo`
+- [x] **Phase 6:** production deploy (webhook, menu button), `v1.0.0-demo`
 - [ ] **Stage 2:** real Payme and Click providers, automatic delivery via provider APIs
 
 ## License

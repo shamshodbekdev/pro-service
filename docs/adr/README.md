@@ -18,3 +18,4 @@ Each ADR is immutable once accepted; a change of mind is a new ADR that supersed
 | [0011](0011-premium-emoji-and-ordinary-bot-ux.md) | Ordinary bot behaviour, premium emoji, Mini App design system | Accepted |
 | [0012](0012-admin-panel-and-broadcasts.md) | Admin panel, audited admin API, broadcasts in the bot process | Accepted |
 | [0013](0013-scheduled-jobs-in-the-bot-process.md) | Scheduled jobs: a small scheduler inside the bot process | Accepted |
+| [0014](0014-webhook-behind-openlitespeed.md) | Telegram webhook behind OpenLiteSpeed | Accepted |
