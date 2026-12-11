@@ -19,3 +19,5 @@ Each ADR is immutable once accepted; a change of mind is a new ADR that supersed
 | [0012](0012-admin-panel-and-broadcasts.md) | Admin panel, audited admin API, broadcasts in the bot process | Accepted |
 | [0013](0013-scheduled-jobs-in-the-bot-process.md) | Scheduled jobs: a small scheduler inside the bot process | Accepted |
 | [0014](0014-webhook-behind-openlitespeed.md) | Telegram webhook behind OpenLiteSpeed | Accepted |
+| [0015](0015-manual-card-payments.md) | Manual card-transfer payments confirmed by an admin | Accepted |
+| [0016](0016-bitrefill-delivery.md) | Delivery types and Bitrefill purchases | Accepted |

@@ -16,13 +16,20 @@ import pytest
 from aiogram import Bot
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
-from aiogram.methods import EditMessageReplyMarkup, EditMessageText, SendMessage
+from aiogram.methods import (
+    EditMessageCaption,
+    EditMessageReplyMarkup,
+    EditMessageText,
+    SendMessage,
+    SendPhoto,
+)
 from aiogram.types import (
     CallbackQuery,
     Chat,
     Contact,
     InlineKeyboardMarkup,
     Message,
+    PhotoSize,
     ReplyKeyboardMarkup,
     Update,
     User,
@@ -30,16 +37,16 @@ from aiogram.types import (
 from sqlalchemy import select
 
 from pro_service.bot.app import build_dispatcher
-from pro_service.bot.callbacks import Buy, Cat, Lang, Menu, Ord, Pay, Prod, Rev, Ticket
+from pro_service.bot.callbacks import Buy, Cat, Lang, Menu, Ord, Prod, Rcp, Rev, Ticket
 from pro_service.bot.middlewares.callback_answer import install_answer_tracker
 from pro_service.bot.notifier import Notifier
 from pro_service.core.config import Settings
 from pro_service.core.container import Container
 from pro_service.core.i18n import get_translator
 from pro_service.core.security import SecretBox
-from pro_service.db.models import Payment, PromoCode, RequiredChannel, Review
+from pro_service.db.models import PaymentCard, PromoCode, Receipt, RequiredChannel, Review
 from pro_service.db.uow import UowFactory
-from pro_service.domain.enums import PromoKind
+from pro_service.domain.enums import CardType, OrderStatus, PromoKind
 from pro_service.seed.seeder import seed
 from pro_service.services.registry import Services
 from pro_service.services.settings import SettingsService
@@ -60,7 +67,8 @@ class Harness:
         self.clicked: list[str] = []
         self.clicked_data: dict[str, str] = {}
         self.notifier = Notifier(self.bot, services)
-        services.checkout.post_payment_hooks[:] = [self.notifier.on_payment]
+        services.checkout.post_payment_hooks.insert(0, self.notifier.on_payment)
+        services.fulfillment.listeners.append(self.notifier)
         self.dp = build_dispatcher(services, self.notifier, throttle_limit=10_000)
         self.update_ids = itertools.count(1)
         self.msg_ids = itertools.count(1)
@@ -100,6 +108,16 @@ class Harness:
         await self.dp.feed_update(
             self.bot, Update(update_id=next(self.update_ids), callback_query=query)
         )
+
+    async def photo(self, uid: int, file_id: str = "AgAC-receipt", *, lang: str = "uz") -> None:
+        msg = Message(
+            message_id=next(self.msg_ids),
+            date=datetime.now(UTC),
+            chat=Chat(id=uid, type="private"),
+            from_user=self.tg_user(uid, lang),
+            photo=[PhotoSize(file_id=file_id, file_unique_id="u1", width=800, height=600)],
+        )
+        await self.dp.feed_update(self.bot, Update(update_id=next(self.update_ids), message=msg))
 
     async def register(self, uid: int, lang: str, *, payload: str | None = None) -> None:
         await self.message(uid, "/start" + (f" {payload}" if payload else ""), lang=lang)
@@ -146,6 +164,17 @@ async def harness(
     h.session.member_status = "member"
     async with uow_factory() as uow:
         await seed(uow, secret_box)
+        uow.cards.add(
+            PaymentCard(
+                number="8600123412345678",
+                holder_name="ALI VALIYEV",
+                card_type=CardType.UZCARD,
+                bank="Bank",
+                is_primary=True,
+                is_active=True,
+            )
+        )
+        await uow.commit()
     yield h
     # Behaves like an ordinary bot: nothing is ever deleted, no button keeps spinning.
     assert h.session.deleted == []
@@ -186,7 +215,8 @@ async def test_full_customer_journey(harness: Harness, lang: str) -> None:
         else:
             assert expected.replace("<b>", "")[:12] in sent.replace("<b>", "")
 
-    # Browse → buy → pay (demo) → delivery.
+    # Browse → buy → card transfer → receipt → admin approval → delivery.
+    await h.message(ADMIN_ID, "/start", lang="ru")  # the admin has a chat with the bot
     cats = await h.services.catalog.categories()
     ai = next(c for c in cats if c.category.slug == "ai")
     await h.click(uid, Cat(id=ai.category.id).pack(), lang=lang)
@@ -195,32 +225,55 @@ async def test_full_customer_journey(harness: Harness, lang: str) -> None:
     page = await h.services.catalog.products(category_id=ai.category.id)
     product = page.items[0].product
     await h.click(uid, Prod(id=product.id, cat=ai.category.id).pack(), lang=lang)
+    h.session.requests.clear()
     await h.click(uid, Buy(id=product.id).pack(), lang=lang)
     async with h.services.container.uow() as uow:
         order_page, _ = await uow.orders.list_for_user(uid)
     order = order_page[0]
-    assert t("order.choose_method", lang) in h.session.texts()[-1]
-    # The created order is a new message; the product card is left untouched.
-    assert isinstance(h.session.requests[-1], SendMessage) or any(
-        isinstance(r, SendMessage) and t("order.choose_method", lang) in r.text
-        for r in h.session.requests[-3:]
-    )
-    await h.click(uid, Ord(id=order.id, a="pm").pack(), lang=lang)
-    assert "TEST" in h.session.texts()[-1] or "ТЕСТ" in h.session.texts()[-1]
-    async with h.services.container.uow() as uow:
-        payment = (
-            await uow.session.execute(select(Payment).where(Payment.order_id == order.id))
-        ).scalar_one()
+    assert order.status is OrderStatus.AWAITING_PAYMENT
+    # The order is a new message with the card (one-tap copy) and the receipt button.
+    screen = next(r for r in h.session.requests if isinstance(r, SendMessage))
+    assert "<code>8600 1234 1234 5678</code>" in screen.text
+    assert "ALI VALIYEV" in screen.text and f"BOT-{order.id}" in screen.text
+    assert "TEST" not in screen.text.upper() and "ТЕСТ" not in screen.text.upper()
+    assert isinstance(screen.reply_markup, InlineKeyboardMarkup)
+    buttons = {b.text: b for row in screen.reply_markup.inline_keyboard for b in row}
+    assert buttons[t("pay.send_receipt_btn", lang)].style == "success"
+    assert any(b.style == "danger" for b in buttons.values())  # cancel
+
+    await h.click(uid, Ord(id=order.id, a="rc").pack(), lang=lang)
+    await h.message(uid, "just text", lang=lang)
+    assert t("pay.receipt_expected", lang) in h.session.texts()[-1]
     h.session.requests.clear()
-    await h.click(uid, Pay(id=payment.id, a="c").pack(), lang=lang)
+    await h.photo(uid, lang=lang)
+    assert any(f"BOT-{order.id}" in x for x in h.session.texts())
+    receipt_note = t("pay.receipt_received", lang, icon="", order_id="").split("<b>")[1][:12]
+    assert any(receipt_note in x for x in h.session.texts())
+    # Every admin got the receipt with Approve / Reject.
+    to_admin = [r for r in h.session.sent_to(ADMIN_ID) if isinstance(r, SendPhoto)]
+    assert to_admin and to_admin[0].photo == "AgAC-receipt"
+    assert isinstance(to_admin[0].reply_markup, InlineKeyboardMarkup)
+    styles = [b.style for row in to_admin[0].reply_markup.inline_keyboard for b in row]
+    assert styles[:2] == ["success", "danger"]
+    async with h.services.container.uow() as uow:
+        receipt = (await uow.session.execute(select(Receipt))).scalar_one()
+    assert receipt.file_path and receipt.mime_type == "image/jpeg"
+
+    h.session.requests.clear()
+    await h.click(ADMIN_ID, Rcp(id=order.id, a="ok").pack(), lang="ru")
     delivery = [
         r for r in h.session.sent_to(uid) if isinstance(r, SendMessage) and r.protect_content
     ]
     assert any("proservice.test" in d.text for d in delivery)
+    # The admin's receipt message now says who approved it.
+    assert any(isinstance(r, EditMessageCaption) for r in h.session.requests)
     # The payment result is new messages; the order message only loses its stale buttons.
     assert not any(isinstance(r, EditMessageText) for r in h.session.requests)
     assert any(isinstance(r, EditMessageReplyMarkup) for r in h.session.requests)
-    assert any(int(r.chat_id) == ADMIN_ID for r in h.session.sent_to(ADMIN_ID))
+    # A second click (another admin, or a double tap) changes nothing.
+    h.session.requests.clear()
+    await h.click(ADMIN_ID, Rcp(id=order.id, a="ok").pack(), lang="ru")
+    assert not [r for r in h.session.sent_to(uid) if isinstance(r, SendMessage)]
 
     # History, find by id (valid + invalid), credentials again.
     await h.click(uid, Menu(to="find").pack(), lang=lang)
@@ -248,7 +301,6 @@ async def test_full_customer_journey(harness: Harness, lang: str) -> None:
     await h.message(uid, t("menu.support", lang), lang=lang)
     await h.message(uid, "Salom, yordam kerak", lang=lang)
     assert any("#" in x for x in h.session.texts()[-3:])
-    await h.message(ADMIN_ID, "/start", lang="ru")  # create admin user row
     h.session.requests.clear()
     async with h.services.container.uow() as uow:
         ticket = await uow.support.open_for_user(uid)
@@ -403,3 +455,89 @@ async def test_admin_command_shows_stats_only_to_admins(
     await h.message(7200, "/admin")
     texts = [r.text for r in h.session.requests[before:] if isinstance(r, SendMessage)]
     assert all("Admin panel" not in t for t in texts)
+
+
+async def test_admin_rejects_receipt_with_reason_and_user_resends(harness: Harness) -> None:
+    h = harness
+    await h.message(ADMIN_ID, "/start", lang="uz")
+    await h.register(7300, "ru")
+    page = await h.services.catalog.products()
+    product = page.items[0].product
+    await h.click(7300, Buy(id=product.id).pack(), lang="ru")
+    async with h.services.container.uow() as uow:
+        orders, _ = await uow.orders.list_for_user(7300)
+    order = orders[0]
+    await h.click(7300, Ord(id=order.id, a="rc").pack(), lang="ru")
+    await h.photo(7300, "AgAC-first", lang="ru")
+
+    await h.click(ADMIN_ID, Rcp(id=order.id, a="no").pack())
+    labels = [b.text for row in h.session.last_markup().inline_keyboard for b in row]
+    assert t("admin.reject_reason.amount", "uz") in labels
+    h.session.requests.clear()
+    await h.click(ADMIN_ID, Rcp(id=order.id, a="r", n=0).pack())
+    notice = [r for r in h.session.sent_to(7300) if isinstance(r, SendMessage)]
+    # The customer reads the reason in their own language and can send a new receipt.
+    assert notice and t("admin.reject_reason.amount", "ru") in notice[-1].text
+    assert isinstance(notice[-1].reply_markup, InlineKeyboardMarkup)
+    labels = [b.text for row in notice[-1].reply_markup.inline_keyboard for b in row]
+    assert t("pay.send_new_receipt_btn", "ru") in labels
+    assert (await h.services.checkout.get_order(order.id, 7300)).status is OrderStatus.REJECTED
+
+    # A custom reason is typed by the admin; the second receipt is rejected with it.
+    await h.click(7300, Ord(id=order.id, a="rc").pack(), lang="ru")
+    await h.photo(7300, "AgAC-second", lang="ru")
+    await h.click(ADMIN_ID, Rcp(id=order.id, a="c").pack())
+    h.session.requests.clear()
+    await h.message(ADMIN_ID, "Chekda <sana> yo'q")
+    notice = [r for r in h.session.sent_to(7300) if isinstance(r, SendMessage)]
+    assert notice and "Chekda &lt;sana&gt;" in notice[-1].text
+    order_now = await h.services.checkout.get_order(order.id, 7300)
+    assert (
+        order_now.status is OrderStatus.REJECTED and order_now.reject_reason == "Chekda <sana> yo'q"
+    )
+
+
+async def test_stuck_delivery_alerts_admins_who_deliver_by_hand(harness: Harness) -> None:
+    from pro_service.bot.callbacks import Ful
+    from pro_service.db.models import Product
+    from pro_service.domain.enums import DeliveryType
+
+    h = harness
+    await h.message(ADMIN_ID, "/start", lang="uz")
+    await h.register(7400, "en")
+    page = await h.services.catalog.products()
+    product = page.items[0].product
+    async with h.services.container.uow() as uow:
+        row = await uow.session.get(Product, product.id)
+        assert row is not None
+        row.delivery_type = DeliveryType.BITREFILL  # linked to nothing and no key: must stop
+        await uow.commit()
+    order = await h.services.checkout.create_order(7400, product.id)
+    await h.click(7400, Ord(id=order.id, a="rc").pack(), lang="en")
+    await h.photo(7400, lang="en")
+    h.session.requests.clear()
+    await h.click(ADMIN_ID, Rcp(id=order.id, a="ok").pack())
+    await h.services.fulfillment.wait_idle()
+
+    # The customer hears a calm word, never the technical reason.
+    to_user = [r.text for r in h.session.sent_to(7400) if isinstance(r, SendMessage)]
+    assert any("being prepared" in x for x in to_user)
+    assert not any("Bitrefill" in x for x in to_user)
+    alert = [
+        r
+        for r in h.session.sent_to(ADMIN_ID)
+        if isinstance(r, SendMessage) and t("admin.attention_reason.not_linked", "uz") in r.text
+    ]
+    assert alert and isinstance(alert[0].reply_markup, InlineKeyboardMarkup)
+    data = [b.callback_data for row in alert[0].reply_markup.inline_keyboard for b in row]
+    assert Ful(id=order.id, a="rt").pack() in data and Ful(id=order.id, a="dm").pack() in data
+
+    await h.click(ADMIN_ID, Ful(id=order.id, a="dm").pack())
+    h.session.requests.clear()
+    await h.message(ADMIN_ID, "CODE-1234 <b>")
+    delivered = [
+        r for r in h.session.sent_to(7400) if isinstance(r, SendMessage) and r.protect_content
+    ]
+    assert delivered and "CODE-1234 &lt;b&gt;" in delivered[0].text
+    final = await h.services.checkout.get_order(order.id, 7400)
+    assert final.status is OrderStatus.DELIVERED

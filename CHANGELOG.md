@@ -6,6 +6,63 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-11
+
+The shop goes live: customers pay by card transfer, an admin confirms the receipt, and
+products are delivered from stock, bought from Bitrefill, or delivered by hand. Test
+mode is gone.
+
+### Added
+- Manual card-transfer payments (ADR-0015). The order screen shows the exact amount,
+  the card (one-tap copy), holder and type, instructions and the time limit. The receipt
+  is a photo or PDF, from the bot («📎 Chekni yuborish») or the Mini App (upload). Every
+  admin gets it at once with ✅ Approve / ❌ Reject. The first admin wins (row lock),
+  and all copies show who decided. Rejection asks for a reason (quick picks or custom),
+  shown to the customer in their language, who can resend or cancel. Waiting receipts
+  are re-announced after a configurable time.
+- New order statuses: `awaiting_payment`, `pending_review`, `delivering`, `rejected`
+  and `needs_attention`, with labels and colours in the bot, Mini App and admin panel
+  (uz/ru/en).
+- Admin panel **Payments**: receipt queue with image/PDF preview, approve/reject,
+  filters, history, search, and a pending badge in the menu and on the dashboard.
+- Payment cards (super admin): add, edit, disable, delete, primary or rotation; numbers
+  masked in lists. Payment settings: payment window, reminder interval, instruction text
+  per language.
+- Delivery type per product: `stock`, `bitrefill` or `manual` (ADR-0016).
+- Bitrefill delivery (API v2, Personal key, paid from balance). Exactly one purchase per
+  order, with an encrypted audit trail of Bitrefill's answers. Only requests that never
+  left are retried; anything ambiguous needs an explicit admin decision. Completion by
+  polling. Codes arrive as a new protected message and stay in the order history.
+- Bitrefill key management (super admin): stored encrypted, shown masked, connection
+  test (ping + balance), replace, remove (falls back to `.env`). No restart needed;
+  audited without the key. Balance on the dashboard; low-balance alert to super admins.
+- Product linking: search the Bitrefill catalog, pick a package, see cost and estimated
+  margin (manual USD rate).
+- Needs-attention handling: the customer gets a calm «being prepared» message; admins
+  get the reason with Retry / Deliver manually / Refund, in the bot and the panel.
+- `pro-service cleanup-demo [--dry-run]`: transactional removal of Stage-1 demo orders,
+  payments, subscriptions, reviews, referral points and demo stock.
+- Jobs: `remind_receipts`, `poll_bitrefill`, `recover_bitrefill`,
+  `check_bitrefill_balance`.
+- Docs: Bitrefill integration notes, ADR-0015, ADR-0016, payment flow diagram, operations
+  guide for going live.
+
+### Changed
+- `PAYMENT_MODE=manual` is the production mode and the default. `demo` no longer exists;
+  `live` stays refused until Payme/Click (Stage 2).
+- The default payment window is 30 minutes.
+- Products delivered by Bitrefill or by hand are always shown as available.
+- `pro-service seed` no longer adds fake stock unless `--demo-stock` is given.
+
+### Removed
+- Test mode everywhere: the «TEST REJIMI» badge, the demo payment page, demo payment and
+  delivery providers, and the `/pay` and `/payments/demo/*` endpoints.
+
+### Security
+- Receipts are type-checked by content, limited to 10 MB, stored with mode 0600 outside
+  the web root, and served only to admins with `Cache-Control: no-store`.
+- Bitrefill ids are sent as single URL path segments.
+
 ## [1.0.0-demo] - 2026-12-10
 
 Stage 1 is complete: the bot, the user and admin Mini Apps, demo payments, scheduled jobs
@@ -190,7 +247,8 @@ and backups run in production. Live Payme/Click payments are Stage 2.
 - Dedicated Redis instance configuration and systemd unit.
 - Documentation: architecture, ADR 0001–0008.
 
-[Unreleased]: https://github.com/shamshodbekdev/pro-service/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/shamshodbekdev/pro-service/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/shamshodbekdev/pro-service/compare/v1.0.0-demo...v1.1.0
 [0.3.0]: https://github.com/shamshodbekdev/pro-service/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/shamshodbekdev/pro-service/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/shamshodbekdev/pro-service/releases/tag/v0.1.0

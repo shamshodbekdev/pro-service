@@ -14,9 +14,13 @@ from aiogram.methods import (
     AnswerCallbackQuery,
     DeleteMessage,
     DeleteMessages,
+    EditMessageCaption,
+    EditMessageReplyMarkup,
     EditMessageText,
     GetChatMember,
+    GetFile,
     GetMe,
+    SendDocument,
     SendMessage,
     SendPhoto,
     TelegramMethod,
@@ -25,6 +29,7 @@ from aiogram.types import (
     Chat,
     ChatMemberLeft,
     ChatMemberMember,
+    File,
     InlineKeyboardMarkup,
     Message,
     ReplyKeyboardMarkup,
@@ -33,6 +38,8 @@ from aiogram.types import (
 
 ALLOWED_TAGS = {"b", "i", "u", "s", "code", "pre", "a", "tg-emoji", "blockquote", "tg-spoiler"}
 ADMIN_ID = 1352529899
+# Smallest valid JPEG header: enough for the receipt type sniffing.
+JPEG_BYTES = b"\xff\xd8\xff\xe0\x00\x10JFIF\x00\x01" + b"\x00" * 64
 
 
 class TelegramHTML(HTMLParser):
@@ -68,6 +75,7 @@ class RecordingSession(BaseSession):
         # Kept separately: tests may clear ``requests`` midway.
         self.answered_ids: set[str] = set()
         self.deleted: list[TelegramMethod[Any]] = []
+        self.file_bytes = JPEG_BYTES
 
     async def make_request(
         self,
@@ -81,7 +89,16 @@ class RecordingSession(BaseSession):
         if isinstance(method, DeleteMessage | DeleteMessages):
             self.deleted.append(method)
         now = datetime.now(UTC)
-        if isinstance(method, SendMessage | EditMessageText | SendPhoto):
+        if isinstance(method, GetFile):
+            return File(
+                file_id=method.file_id,
+                file_unique_id=f"u-{method.file_id}",
+                file_size=len(self.file_bytes),
+                file_path=f"photos/{method.file_id}.jpg",
+            )
+        if isinstance(method, EditMessageCaption):
+            check_html(method.caption or "")
+        if isinstance(method, SendMessage | EditMessageText | SendPhoto | SendDocument):
             text = getattr(method, "text", None) or getattr(method, "caption", None) or ""
             check_html(text)
             markup = method.reply_markup
@@ -116,8 +133,8 @@ class RecordingSession(BaseSession):
     async def close(self) -> None:
         return None
 
-    async def stream_content(self, *args: Any, **kwargs: Any) -> Any:  # pragma: no cover
-        raise NotImplementedError
+    async def stream_content(self, *args: Any, **kwargs: Any) -> Any:
+        yield self.file_bytes
 
     def reset(self) -> None:
         self.requests.clear()
@@ -130,21 +147,21 @@ class RecordingSession(BaseSession):
         for r in self.requests:
             if isinstance(r, SendMessage | EditMessageText):
                 out.append(r.text)
-            elif isinstance(r, SendPhoto):
+            elif isinstance(r, SendPhoto | SendDocument):
                 out.append(r.caption or "")
         return out if raw else [TG_EMOJI.sub(r"\1", t) for t in out]
 
     def last_markup(self) -> InlineKeyboardMarkup:
         for r in reversed(self.requests):
-            if isinstance(r, SendMessage | EditMessageText) and isinstance(
-                r.reply_markup, InlineKeyboardMarkup
-            ):
+            if isinstance(
+                r, SendMessage | EditMessageText | EditMessageReplyMarkup | SendPhoto
+            ) and isinstance(r.reply_markup, InlineKeyboardMarkup):
                 return r.reply_markup
         raise AssertionError("no inline keyboard sent")
 
-    def sent_to(self, chat_id: int) -> list[SendMessage | SendPhoto]:
+    def sent_to(self, chat_id: int) -> list[SendMessage | SendPhoto | SendDocument]:
         return [
             r
             for r in self.requests
-            if isinstance(r, SendMessage | SendPhoto) and int(r.chat_id) == chat_id
+            if isinstance(r, SendMessage | SendPhoto | SendDocument) and int(r.chat_id) == chat_id
         ]

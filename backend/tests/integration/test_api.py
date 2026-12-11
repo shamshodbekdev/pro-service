@@ -13,19 +13,25 @@ from aiogram import Bot
 from asgi_lifespan import LifespanManager
 
 from pro_service.api.app import create_app
+from pro_service.bitrefill.client import BitrefillClient
+from pro_service.bitrefill.keys import BitrefillKeys
 from pro_service.core.config import Settings
 from pro_service.core.container import Container
 from pro_service.core.i18n import get_translator
 from pro_service.core.security import SecretBox, sign_init_data
-from pro_service.db.models import PromoCode
+from pro_service.db.models import PaymentCard, PromoCode
 from pro_service.db.uow import UowFactory
-from pro_service.domain.enums import PromoKind
+from pro_service.domain.enums import CardType, PromoKind
 from pro_service.seed.seeder import seed
 from pro_service.services.accounts import TelegramProfile
 from pro_service.services.registry import Services
 from pro_service.services.settings import SettingsService
 
-from .support import RecordingSession
+from .conftest import BITREFILL_URL, no_sleep
+from .support import JPEG_BYTES, RecordingSession
+
+SUPER = 6586600123
+CARD = "9860123412345678"
 
 pytestmark = pytest.mark.integration
 
@@ -69,6 +75,15 @@ class Api:
     async def patch(self, path: str, uid: int, json: Any = None) -> httpx.Response:
         return await self.client.patch(path, headers=self.auth(uid), json=json)
 
+    async def upload(
+        self, order_id: int, uid: int, data: bytes = JPEG_BYTES, name: str = "chek.jpg"
+    ) -> httpx.Response:
+        return await self.client.post(
+            f"/api/v1/orders/{order_id}/receipt",
+            headers=self.auth(uid),
+            files={"file": (name, data, "application/octet-stream")},
+        )
+
     async def register(self, uid: int) -> None:
         await self.services.accounts.touch(TelegramProfile(id=uid, first_name=f"User{uid}"))
         await self.services.accounts.set_language(uid, "uz")
@@ -96,7 +111,25 @@ async def api(
     )
     async with uow_factory() as uow:
         await seed(uow, secret_box)
-    services = Services.build(container)
+        uow.cards.add(
+            PaymentCard(
+                number=CARD,
+                holder_name="SHOP OWNER",
+                card_type=CardType.HUMO,
+                bank="Bank",
+                is_primary=True,
+                is_active=True,
+            )
+        )
+        await uow.commit()
+    keys = BitrefillKeys(
+        uow_factory,
+        secret_box,
+        settings,
+        ttl=0,
+        client_factory=lambda key: BitrefillClient(key, base_url=BITREFILL_URL, sleep=no_sleep),
+    )
+    services = Services.build(container, keys=keys)
     session = RecordingSession()
     bot = Bot("42:TEST", session=session)
     app = create_app(settings, services=services, bot=bot)
@@ -114,9 +147,10 @@ async def test_health_and_config(api: Api) -> None:
     assert r.headers["x-request-id"]
     r = await api.get("/api/v1/config")
     body = r.json()
-    assert body["test_mode"] is True
+    assert "test_mode" not in body and "payment_methods" not in body
     assert body["bot_username"] == "pro_test_bot"
-    assert body["payment_methods"] == ["payme", "click"]
+    assert body["order_expiry_minutes"] == 30 and body["receipt_max_bytes"] == 10 * 1024 * 1024
+    assert body["payment_instructions"]
 
 
 async def test_failed_logins_are_limited_per_address(api: Api) -> None:
@@ -174,7 +208,7 @@ async def test_catalog_endpoints(api: Api) -> None:
     assert (await api.get("/api/v1/products/999999", 10)).status_code == 404
 
 
-async def test_purchase_through_demo_payment_page(api: Api) -> None:
+async def test_purchase_with_card_transfer_and_receipt(api: Api) -> None:
     await api.register(20)
     products = (await api.get("/api/v1/products", 20, params={"q": "Canva Edu"})).json()["items"]
     pid = products[0]["id"]
@@ -187,7 +221,13 @@ async def test_purchase_through_demo_payment_page(api: Api) -> None:
     r = await api.post("/api/v1/orders", 20, {"product_id": pid, "auto_renew": True})
     assert r.status_code == 201
     order = r.json()
-    assert order["status"] == "pending" and order["public_id"] == f"BOT-{order['id']}"
+    assert order["status"] == "awaiting_payment" and order["public_id"] == f"BOT-{order['id']}"
+    assert order["card"] == {
+        "number": CARD,
+        "holder_name": "SHOP OWNER",
+        "card_type": "humo",
+        "bank": "Bank",
+    }
     order = (await api.post(f"/api/v1/orders/{order['id']}/promo", 20, {"code": "API10"})).json()
     assert order["promo_code"] == "API10" and order["total"] == 9_000_000
     bad = await api.post(
@@ -199,23 +239,52 @@ async def test_purchase_through_demo_payment_page(api: Api) -> None:
     assert bad.status_code == 422
     assert bad.json()["error"]["code"] == "promo_invalid"
 
-    order = (await api.post(f"/api/v1/orders/{order['id']}/pay", 20, {"method": "click"})).json()
-    payment = order["payment"]
-    assert payment["test_mode"] and payment["method"] == "click"
-    ext = payment["external_id"]
-    page = (await api.get(f"/api/v1/payments/demo/{ext}", 20)).json()
-    assert page["order"]["id"] == order["id"]
-    assert (await api.get(f"/api/v1/payments/demo/{ext}", 21)).status_code in (403, 404)
+    # Only real images or PDFs, never someone else's order.
+    fake = await api.upload(order["id"], 20, b"<html>not an image</html>", "x.jpg")
+    assert fake.status_code == 422 and fake.json()["error"]["code"] == "receipt_invalid"
+    assert (await api.upload(order["id"], 21)).status_code in (403, 404)
+    big = await api.upload(order["id"], 20, JPEG_BYTES + b"\0" * (10 * 1024 * 1024))
+    assert big.status_code == 422 and big.json()["error"]["code"] == "receipt_too_large"
 
-    done = (await api.post(f"/api/v1/payments/demo/{ext}/confirm", 20)).json()
-    assert done["status"] == "delivered" and done["can_review"] is True
+    api.session.requests.clear()
+    uploaded = await api.upload(order["id"], 20)
+    assert uploaded.status_code == 200
+    order = uploaded.json()
+    assert order["status"] == "pending_review" and order["card"] is None
+    assert order["receipt"]["status"] == "pending" and order["receipt"]["kind"] == "photo"
+    # Admins got the receipt in the bot (the file is uploaded, not re-used).
+    assert any(type(r).__name__ == "SendPhoto" for r in api.session.requests)
+    assert (await api.post(f"/api/v1/orders/{order['id']}/cancel", 20)).status_code == 409
+
+    queue = (await api.get("/api/v1/admin/payments", SUPER)).json()
+    assert queue["total"] == 1 and queue["items"][0]["order"]["id"] == order["id"]
+    receipt_id = queue["items"][0]["receipt"]["id"]
+    # Receipts are not in the public media folder.
+    stored = queue["items"][0]["receipt"]
+    assert stored["has_file"]
+    async with api.services.container.uow() as uow:
+        from pro_service.db.models import Receipt
+
+        row = await uow.session.get(Receipt, receipt_id)
+    assert row is not None and row.file_path
+    assert (await api.get(f"/api/media/{row.file_path}")).status_code == 404
+    file = await api.get(f"/api/v1/admin/receipts/{receipt_id}/file", SUPER)
+    assert file.status_code == 200 and file.content == JPEG_BYTES
+    assert file.headers["content-type"] == "image/jpeg"
+    assert (await api.get(f"/api/v1/admin/receipts/{receipt_id}/file", 20)).status_code == 403
+
+    decision = (await api.post(f"/api/v1/admin/orders/{order['id']}/approve", SUPER)).json()
+    assert decision["handled"] and decision["order"]["status"] == "delivered"
+    again = (await api.post(f"/api/v1/admin/orders/{order['id']}/approve", SUPER)).json()
+    assert not again["handled"] and again["reviewer_id"] == SUPER
     # The same notifications as the bot flow went out (delivery to the user).
     assert any(getattr(r, "protect_content", False) for r in api.session.requests)
-    again = await api.post(f"/api/v1/payments/demo/{ext}/confirm", 20)
-    assert again.status_code == 200  # idempotent
+    assert (await api.get("/api/v1/admin/payments", SUPER)).json()["total"] == 0
+    history = (await api.get("/api/v1/admin/payments", SUPER, params={"status": "history"})).json()
+    assert history["items"][0]["receipt"]["status"] == "approved"
 
     creds = (await api.get(f"/api/v1/orders/{order['id']}/credentials", 20)).json()
-    assert "proservice.test" in creds["credentials"] and creds["test_mode"]
+    assert "proservice.test" in creds["credentials"] and "test_mode" not in creds
     by_public = (await api.get(f"/api/v1/orders/BOT-{order['id']}", 20)).json()
     assert by_public["id"] == order["id"]
     assert (await api.get(f"/api/v1/orders/{order['id']}", 999)).status_code in (403, 404)
@@ -229,7 +298,7 @@ async def test_purchase_through_demo_payment_page(api: Api) -> None:
     ).json()
     assert subs[0]["auto_renew"] is False
     renewal = (await api.post(f"/api/v1/subscriptions/{subs[0]['id']}/renew", 20)).json()
-    assert renewal["is_renewal"] is True and renewal["status"] == "pending"
+    assert renewal["is_renewal"] is True and renewal["status"] == "awaiting_payment"
     cancelled = (await api.post(f"/api/v1/orders/{renewal['id']}/cancel", 20)).json()
     assert cancelled["status"] == "cancelled"
 

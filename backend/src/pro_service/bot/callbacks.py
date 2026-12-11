@@ -33,14 +33,22 @@ class Buy(CallbackData, prefix="b"):
 
 class Ord(CallbackData, prefix="o"):
     id: int
-    a: str = (
-        "v"  # v view | pm payme | cl click | pr promo | px promo-off | x cancel | cr creds | ar
-    )
+    a: str = "v"  # v view | rc send receipt | pr promo | px promo-off | x cancel | cr creds
 
 
-class Pay(CallbackData, prefix="y"):
+class Rcp(CallbackData, prefix="rc"):
+    """Admin decision on a payment receipt (``id`` is the order id)."""
+
     id: int
-    a: str  # c confirm | x cancel
+    a: str  # ok approve | no reasons | r reason #n | c custom reason | bk back
+    n: int = 0
+
+
+class Ful(CallbackData, prefix="f"):
+    """Admin action on a paid order that is not delivered (``id`` is the order id)."""
+
+    id: int
+    a: str  # rt retry | rf retry anyway | dm deliver by hand | rd refund? | ry refund yes | bk
 
 
 class Hist(CallbackData, prefix="h"):

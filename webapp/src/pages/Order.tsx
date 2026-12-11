@@ -9,11 +9,15 @@ import {
   Copy,
   CreditCard,
   Eye,
+  FileCheck2,
   KeyRound,
+  Package,
+  Paperclip,
   Star,
   TicketPercent,
   Timer,
   TriangleAlert,
+  Undo2,
 } from "lucide-react";
 import { BrandLogo } from "@/components/brand";
 import { ReviewSheet } from "@/components/ReviewSheet";
@@ -25,17 +29,37 @@ import { useCopy } from "@/hooks/useCopy";
 import { useFormat } from "@/hooks/useFormat";
 import { api, ApiError } from "@/lib/api";
 import { clock } from "@/lib/format";
-import { confirm, haptic, openLink } from "@/lib/telegram";
-import type { Order, OrderStatus, PaymentMethod } from "@/lib/types";
+import { confirm, haptic } from "@/lib/telegram";
+import type { Order, OrderStatus, PayCard } from "@/lib/types";
 
-const TONE: Record<OrderStatus, "warning" | "success" | "danger" | "neutral"> = {
-  pending: "warning",
+const TONE: Record<OrderStatus, "warning" | "success" | "danger" | "neutral" | "accent"> = {
+  awaiting_payment: "warning",
+  pending_review: "accent",
   paid: "success",
+  delivering: "accent",
   delivered: "success",
-  cancelled: "neutral",
+  rejected: "danger",
   expired: "danger",
+  cancelled: "neutral",
+  needs_attention: "accent",
   refunded: "neutral",
 };
+
+/** Statuses the page keeps refreshing: something is about to change on our side. */
+const LIVE: OrderStatus[] = [
+  "awaiting_payment",
+  "pending_review",
+  "paid",
+  "delivering",
+  "needs_attention",
+  "rejected",
+];
+
+const RECEIPT_TYPES = "image/jpeg,image/png,image/webp,application/pdf";
+
+function formatCard(number: string): string {
+  return number.replace(/\D/g, "").replace(/(.{4})(?=.)/g, "$1 ");
+}
 
 export function StatusBadge({ status }: { status: OrderStatus }) {
   const { t } = useTranslation();
@@ -48,7 +72,11 @@ export function OrderPage({ orderRef }: { orderRef: string }) {
   const order = useQuery({
     queryKey: keys.order(orderRef),
     queryFn: () => api.order(orderRef),
-    refetchInterval: (q) => (q.state.data?.status === "pending" ? 5000 : false),
+    refetchInterval: (q) => {
+      const status = q.state.data?.status;
+      if (!status || !LIVE.includes(status)) return false;
+      return status === "awaiting_payment" || status === "rejected" ? 15_000 : 5_000;
+    },
   });
 
   if (order.isError) return <ErrorState error={order.error} onRetry={() => void order.refetch()} />;
@@ -82,8 +110,18 @@ export function OrderPage({ orderRef }: { orderRef: string }) {
           </p>
         </div>
       </Card>
-      {o.status === "pending" && <PendingOrder order={o} />}
-      {(o.status === "delivered" || o.status === "paid") && <DeliveredOrder order={o} />}
+      {(o.status === "awaiting_payment" || o.status === "rejected") && <PendingOrder order={o} />}
+      {o.status === "pending_review" && <UnderReview order={o} />}
+      {(o.status === "paid" || o.status === "delivering" || o.status === "needs_attention") && (
+        <Preparing />
+      )}
+      {o.status === "delivered" && <DeliveredOrder order={o} />}
+      {o.status === "refunded" && (
+        <Card className="flex gap-3 text-sm">
+          <Undo2 className="size-5 shrink-0 text-muted" />
+          <p>{t("order.refunded_hint")}</p>
+        </Card>
+      )}
       {(o.status === "expired" || o.status === "cancelled") && <ClosedOrder order={o} />}
       <Card>
         <Row label={t("order.price")} value={f.money(o.price)} />
@@ -122,21 +160,57 @@ function useCountdown(iso: string): number {
   return left;
 }
 
+function CardBlock({ card, amount }: { card: PayCard; amount: string }) {
+  const { t } = useTranslation();
+  const copy = useCopy();
+  const number = formatCard(card.number);
+  return (
+    <Card className="space-y-3">
+      <div className="flex items-center justify-between">
+        <p className="text-sm font-semibold">{t("order.pay_to_card")}</p>
+        <Badge tone="accent" icon={CreditCard}>
+          {card.card_type.toUpperCase()}
+        </Badge>
+      </div>
+      <button
+        onClick={() => void copy(card.number)}
+        className="flex w-full items-center justify-between gap-3 rounded-2xl bg-surface-2 px-4 py-3 text-left active:scale-[0.99]"
+        aria-label={t("order.copy_card")}
+      >
+        <span className="font-mono text-lg font-bold tracking-wider tabular-nums">{number}</span>
+        <Copy className="size-5 shrink-0 text-accent" />
+      </button>
+      <div className="text-sm">
+        <p className="font-semibold">{card.holder_name}</p>
+        {card.bank && <p className="text-xs text-muted">{card.bank}</p>}
+      </div>
+      <button
+        onClick={() => void copy(amount.replace(/\D/g, ""))}
+        className="flex w-full items-center justify-between rounded-2xl border border-line px-4 py-3"
+        aria-label={t("order.copy_amount")}
+      >
+        <span className="text-sm text-muted">{t("order.amount_exact")}</span>
+        <span className="flex items-center gap-2 text-base font-extrabold">
+          {amount}
+          <Copy className="size-4 text-accent" />
+        </span>
+      </button>
+    </Card>
+  );
+}
+
 function PendingOrder({ order }: { order: Order }) {
   const { t } = useTranslation();
   const f = useFormat();
   const qc = useQueryClient();
-  const navigate = useNavigate();
   const onError = useApiError();
   const config = useConfig();
+  const toast = useToast();
   const left = useCountdown(order.expires_at);
-  const methods = config.data?.payment_methods ?? ["payme", "click"];
-  const [method, setMethod] = useState<PaymentMethod>(
-    order.payment?.method ?? order.payment_method ?? methods[0] ?? "payme",
-  );
   const [promo, setPromo] = useState("");
   const [promoError, setPromoError] = useState<string | null>(null);
   const update = (o: Order) => qc.setQueryData(keys.order(String(o.id)), o);
+  const maxBytes = config.data?.receipt_max_bytes ?? 10 * 1024 * 1024;
 
   useEffect(() => {
     if (left <= 0) void qc.invalidateQueries({ queryKey: keys.order(String(order.id)) });
@@ -152,15 +226,13 @@ function PendingOrder({ order }: { order: Order }) {
     },
     onError: (e) => setPromoError(e instanceof ApiError ? e.message : t("common.error")),
   });
-  const pay = useMutation({
-    mutationFn: () => api.pay(order.id, method),
+  const upload = useMutation({
+    mutationFn: (file: File) => api.uploadReceipt(order.id, file),
     onSuccess: (o) => {
+      haptic.success();
       update(o);
-      const payment = o.payment;
-      if (!payment) return;
-      if (payment.test_mode || !payment.pay_url)
-        void navigate({ to: "/pay/$externalId", params: { externalId: payment.external_id } });
-      else openLink(payment.pay_url);
+      void qc.invalidateQueries({ queryKey: ["orders"] });
+      toast(t("order.receipt_sent"), "success");
     },
     onError,
   });
@@ -173,8 +245,27 @@ function PendingOrder({ order }: { order: Order }) {
     onError,
   });
 
+  const onFile = (file: File | undefined) => {
+    if (!file) return;
+    if (file.size > maxBytes) {
+      haptic.error();
+      toast(t("order.receipt_too_large"), "error");
+      return;
+    }
+    upload.mutate(file);
+  };
+
   return (
     <>
+      {order.status === "rejected" && (
+        <Card className="flex gap-3 border-danger/30 text-sm">
+          <TriangleAlert className="size-5 shrink-0 text-danger" />
+          <div>
+            <p className="font-semibold text-danger">{t("order.receipt_rejected")}</p>
+            {order.reject_reason && <p className="mt-1">{order.reject_reason}</p>}
+          </div>
+        </Card>
+      )}
       <div
         className={clsx(
           "rounded-2xl px-4 py-3 text-center text-sm font-medium",
@@ -184,83 +275,84 @@ function PendingOrder({ order }: { order: Order }) {
         <Timer className="mr-1.5 inline size-4 align-[-3px]" />
         {t("order.expires_in", { time: clock(left) })}
       </div>
-      <Card>
-        <p className="mb-2 text-sm font-semibold">{t("order.promo")}</p>
-        {order.promo_code ? (
-          <div className="flex items-center justify-between">
-            <Badge tone="success" icon={TicketPercent}>
-              {order.promo_code}
-            </Badge>
-            <Button
-              size="sm"
-              variant="ghost"
-              loading={applyPromo.isPending}
-              onClick={() => applyPromo.mutate(null)}
-            >
-              {t("order.remove_promo")}
-            </Button>
-          </div>
-        ) : (
-          <div className="flex gap-2">
-            <input
-              value={promo}
-              onChange={(e) => {
-                setPromo(e.target.value.toUpperCase());
-                setPromoError(null);
-              }}
-              placeholder={t("product.promo_placeholder")}
-              maxLength={32}
-              className="h-11 min-w-0 flex-1 rounded-xl border border-line bg-surface-2 px-3 font-mono tracking-wider uppercase outline-none placeholder:font-sans placeholder:tracking-normal placeholder:normal-case focus:border-accent"
-            />
-            <Button
-              variant="secondary"
-              disabled={!promo.trim()}
-              loading={applyPromo.isPending}
-              onClick={() => applyPromo.mutate(promo.trim())}
-            >
-              {t("product.promo_apply")}
-            </Button>
-          </div>
+      {order.card ? (
+        <CardBlock card={order.card} amount={f.money(order.total)} />
+      ) : (
+        <ErrorState error={new Error(t("order.no_card"))} />
+      )}
+      {config.data?.payment_instructions && (
+        <Card className="text-sm leading-relaxed whitespace-pre-line text-muted">
+          {config.data.payment_instructions}
+        </Card>
+      )}
+      {order.status === "awaiting_payment" && (
+        <Card>
+          <p className="mb-2 text-sm font-semibold">{t("order.promo")}</p>
+          {order.promo_code ? (
+            <div className="flex items-center justify-between">
+              <Badge tone="success" icon={TicketPercent}>
+                {order.promo_code}
+              </Badge>
+              <Button
+                size="sm"
+                variant="ghost"
+                loading={applyPromo.isPending}
+                onClick={() => applyPromo.mutate(null)}
+              >
+                {t("order.remove_promo")}
+              </Button>
+            </div>
+          ) : (
+            <div className="flex gap-2">
+              <input
+                value={promo}
+                onChange={(e) => {
+                  setPromo(e.target.value.toUpperCase());
+                  setPromoError(null);
+                }}
+                placeholder={t("product.promo_placeholder")}
+                maxLength={32}
+                className="h-11 min-w-0 flex-1 rounded-xl border border-line bg-surface-2 px-3 font-mono tracking-wider uppercase outline-none placeholder:font-sans placeholder:tracking-normal placeholder:normal-case focus:border-accent"
+              />
+              <Button
+                variant="secondary"
+                disabled={!promo.trim()}
+                loading={applyPromo.isPending}
+                onClick={() => applyPromo.mutate(promo.trim())}
+              >
+                {t("product.promo_apply")}
+              </Button>
+            </div>
+          )}
+          {promoError && <p className="mt-2 text-sm text-danger">{promoError}</p>}
+        </Card>
+      )}
+      <label
+        className={clsx(
+          "relative flex h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-success px-5 text-base font-semibold text-white shadow-sm shadow-success/30 transition active:scale-[0.98]",
+          (upload.isPending || left <= 0) && "pointer-events-none opacity-45",
         )}
-        {promoError && <p className="mt-2 text-sm text-danger">{promoError}</p>}
-      </Card>
-      <Card>
-        <p className="mb-3 text-sm font-semibold">{t("order.method")}</p>
-        <div className="grid grid-cols-2 gap-2">
-          {methods.map((m) => (
-            <button
-              key={m}
-              onClick={() => {
-                haptic.select();
-                setMethod(m);
-              }}
-              className={clsx(
-                "flex h-14 items-center justify-center rounded-2xl border text-base font-bold transition",
-                m === method
-                  ? "border-accent bg-accent-soft ring-1 ring-accent"
-                  : "border-line bg-surface",
-              )}
-            >
-              <span className={m === "payme" ? "text-[#33cccc]" : "text-[#0099ff]"}>
-                {m === "payme" ? "Payme" : "Click"}
-              </span>
-            </button>
-          ))}
-        </div>
-      </Card>
-      <Button
-        size="lg"
-        variant="success"
-        block
-        icon={CreditCard}
-        loading={pay.isPending}
-        disabled={left <= 0}
-        onClick={() => pay.mutate()}
       >
-        {t("order.pay", { amount: f.money(order.total) })}
-      </Button>
+        <input
+          type="file"
+          accept={RECEIPT_TYPES}
+          className="sr-only"
+          disabled={upload.isPending || left <= 0}
+          onChange={(e) => {
+            onFile(e.target.files?.[0]);
+            e.target.value = "";
+          }}
+        />
+        <Paperclip className="size-5" />
+        {upload.isPending
+          ? t("order.receipt_uploading")
+          : order.status === "rejected"
+            ? t("order.send_new_receipt")
+            : t("order.send_receipt")}
+      </label>
+      <p className="text-center text-xs text-muted">{t("order.receipt_hint")}</p>
       <Button
-        variant="ghost"
+        variant="danger"
         block
         loading={cancel.isPending}
         onClick={async () => {
@@ -270,6 +362,34 @@ function PendingOrder({ order }: { order: Order }) {
         {t("order.cancel")}
       </Button>
     </>
+  );
+}
+
+function UnderReview({ order }: { order: Order }) {
+  const { t } = useTranslation();
+  const f = useFormat();
+  return (
+    <Card className="space-y-2 border-accent/30 text-center">
+      <FileCheck2 className="mx-auto size-9 text-accent" />
+      <p className="font-semibold">{t("order.under_review")}</p>
+      <p className="text-sm text-muted">{t("order.under_review_hint", { id: order.public_id })}</p>
+      {order.receipt && (
+        <p className="text-xs text-muted">
+          {t("order.receipt_sent_at", { time: f.dateTime(order.receipt.created_at) })}
+        </p>
+      )}
+    </Card>
+  );
+}
+
+function Preparing() {
+  const { t } = useTranslation();
+  return (
+    <Card className="space-y-2 border-success/30 text-center">
+      <Package className="mx-auto size-9 text-success" />
+      <p className="font-semibold">{t("order.paid_title")}</p>
+      <p className="text-sm text-muted">{t("order.preparing")}</p>
+    </Card>
   );
 }
 
@@ -296,7 +416,6 @@ function DeliveredOrder({ order }: { order: Order }) {
             <KeyRound className="size-[18px] text-success" />
             {t("order.credentials")}
           </p>
-          {creds.data?.test_mode && <Badge tone="warning">{t("common.test_mode")}</Badge>}
         </div>
         {!shown ? (
           <Button variant="secondary" block icon={Eye} onClick={() => setShown(true)}>

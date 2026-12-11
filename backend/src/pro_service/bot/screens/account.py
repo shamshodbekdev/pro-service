@@ -14,11 +14,15 @@ from pro_service.services.profile import ProfileView
 from pro_service.services.subscriptions import SubscriptionView
 
 STATUS_ICON = {
-    OrderStatus.PENDING: "⏳",
+    OrderStatus.AWAITING_PAYMENT: "⏳",
+    OrderStatus.PENDING_REVIEW: "🧾",
     OrderStatus.PAID: "💳",
+    OrderStatus.DELIVERING: "📦",
     OrderStatus.DELIVERED: "✅",
+    OrderStatus.REJECTED: "⚠️",
     OrderStatus.EXPIRED: "⌛️",
     OrderStatus.CANCELLED: "❌",
+    OrderStatus.NEEDS_ATTENTION: "📦",
     OrderStatus.REFUNDED: "↩️",
 }
 FILTERS = ("all", "delivered", "pending", "cancelled")

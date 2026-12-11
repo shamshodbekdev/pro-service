@@ -5,7 +5,6 @@ import { motion } from "framer-motion";
 import {
   ChevronRight,
   CalendarClock,
-  FlaskConical,
   Headset,
   MessageCircle,
   Search,
@@ -19,7 +18,7 @@ import { useTranslation } from "react-i18next";
 
 import { categoryIcon } from "@/lib/brands";
 import { ProductTile } from "@/components/ProductCard";
-import { Badge, ErrorState, SectionTitle, Skeleton } from "@/components/ui";
+import { ErrorState, SectionTitle, Skeleton } from "@/components/ui";
 import { keys, useConfig, useMe } from "@/hooks/queries";
 import { api } from "@/lib/api";
 import { haptic, openLink } from "@/lib/telegram";
@@ -55,11 +54,6 @@ export function HomePage() {
             {config.data?.brand ?? "Pro Service"}
           </h1>
         </div>
-        {config.data?.test_mode && (
-          <Badge tone="warning" icon={FlaskConical}>
-            {t("common.test_mode")}
-          </Badge>
-        )}
       </header>
 
       <button

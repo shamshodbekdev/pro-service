@@ -33,14 +33,14 @@ async def health(services: ServicesDep) -> HealthOut:
 @router.get("/v1/config", response_model=ConfigOut)
 async def config(request: Request, services: ServicesDep) -> ConfigOut:
     runtime = await services.container.runtime.get()
-    mode = services.payments.effective_mode(runtime.payment_mode)
+    lang = Language.parse(request.headers.get("accept-language"))
     return ConfigOut(
         brand=runtime.brand_name,
         bot_username=request.app.state.bot_username,
         languages=[lang.value for lang in Language],
         default_language=services.container.settings.default_language,
-        payment_methods=runtime.payment_methods,
-        test_mode=mode.value == "demo",
+        payment_instructions=runtime.text("payment_instructions", lang.value),
+        receipt_max_bytes=services.container.settings.receipt_max_bytes,
         order_expiry_minutes=runtime.order_expiry_minutes,
         reviews_channel_url=runtime.reviews_channel_url,
         support_username=runtime.support_username.lstrip("@"),

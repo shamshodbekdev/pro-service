@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from pro_service.core.brands import service_name
 from pro_service.core.i18n import pick
-from pro_service.db.models import Banner, Order, Payment, Review, Subscription
+from pro_service.db.models import Banner, Order, Payment, Receipt, Review, Subscription
 from pro_service.domain.enums import (
     OrderStatus,
     PaymentMethod,
@@ -73,6 +73,7 @@ class ProductOut(ProductBrief):
     discount_percent: int
     stock: int
     in_stock: bool
+    on_demand: bool
     sold_count: int
     rating: float | None
     reviews_count: int
@@ -132,6 +133,7 @@ def product_out(view: ProductView, lang: str) -> ProductOut:
         discount_percent=p.discount_percent,
         stock=view.stock,
         in_stock=view.in_stock,
+        on_demand=view.on_demand,
         sold_count=p.sold_count,
         rating=view.rating,
         reviews_count=view.reviews,
@@ -163,8 +165,23 @@ class PaymentOut(Model):
     provider: str
     status: PaymentStatus
     amount: int
-    pay_url: str | None
-    test_mode: bool
+
+
+class CardOut(Model):
+    """The card the customer pays to (frozen on the order)."""
+
+    number: str  # digits only; the client formats it
+    holder_name: str
+    card_type: str
+    bank: str
+
+
+class ReceiptBrief(Model):
+    id: int
+    status: str
+    kind: str
+    created_at: datetime
+    reject_reason: str | None
 
 
 class OrderOut(Model):
@@ -186,6 +203,9 @@ class OrderOut(Model):
     delivered_at: datetime | None
     can_review: bool = False
     payment: PaymentOut | None = None
+    card: CardOut | None = None
+    reject_reason: str | None = None
+    receipt: ReceiptBrief | None = None
 
 
 def payment_out(p: Payment) -> PaymentOut:
@@ -196,8 +216,29 @@ def payment_out(p: Payment) -> PaymentOut:
         provider=p.provider,
         status=p.status,
         amount=p.amount_tiyin,
-        pay_url=p.pay_url,
-        test_mode=p.provider == "demo",
+    )
+
+
+def card_out(snapshot: dict[str, Any] | None) -> CardOut | None:
+    if not snapshot:
+        return None
+    return CardOut(
+        number=str(snapshot.get("number", "")),
+        holder_name=str(snapshot.get("holder_name", "")),
+        card_type=str(snapshot.get("card_type", "")),
+        bank=str(snapshot.get("bank", "")),
+    )
+
+
+def receipt_brief(r: Receipt | None) -> ReceiptBrief | None:
+    if r is None:
+        return None
+    return ReceiptBrief(
+        id=r.id,
+        status=r.status.value,
+        kind=r.kind,
+        created_at=r.created_at,
+        reject_reason=r.reject_reason,
     )
 
 
@@ -208,6 +249,7 @@ def order_out(
     promo_code: str | None = None,
     can_review: bool = False,
     payment: Payment | None = None,
+    receipt: Receipt | None = None,
 ) -> OrderOut:
     return OrderOut(
         id=o.id,
@@ -228,6 +270,10 @@ def order_out(
         delivered_at=o.delivered_at,
         can_review=can_review,
         payment=payment_out(payment) if payment else None,
+        # The card is shown only while the customer may still pay.
+        card=card_out(o.card_snapshot) if o.status.accepts_receipt else None,
+        reject_reason=o.reject_reason,
+        receipt=receipt_brief(receipt),
     )
 
 
@@ -239,10 +285,6 @@ class CreateOrderIn(BaseModel):
 
 class PromoIn(BaseModel):
     code: str | None = Field(default=None, max_length=32)
-
-
-class PayIn(BaseModel):
-    method: PaymentMethod
 
 
 class PromoQuoteIn(BaseModel):
@@ -261,13 +303,7 @@ class CredentialsOut(Model):
     order_id: int
     public_id: str
     credentials: str
-    test_mode: bool
     valid_until: datetime | None
-
-
-class DemoPaymentOut(Model):
-    payment: PaymentOut
-    order: OrderOut
 
 
 # --------------------------------------------------------------------------- account
@@ -463,8 +499,8 @@ class ConfigOut(Model):
     bot_username: str
     languages: list[str]
     default_language: str
-    payment_methods: list[PaymentMethod]
-    test_mode: bool
+    payment_instructions: str
+    receipt_max_bytes: int
     order_expiry_minutes: int
     reviews_channel_url: str
     support_username: str

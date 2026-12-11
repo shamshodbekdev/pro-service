@@ -22,7 +22,8 @@ import { useFormat } from "@/hooks/useFormat";
 
 import { adminApi, adminKeys, type EmojiEntry, type RuntimeSettings } from "../api";
 import { AdminHeader, Field, I18nFields, Pager, TextInput } from "../common";
-import { usePick } from "../hooks";
+import { hasRole, useAdminRole, usePick } from "../hooks";
+import { BitrefillSection, CardsSection, PaymentFields } from "./PaymentSettings";
 
 const TOGGLES = [
   "custom_emoji_enabled",
@@ -30,11 +31,7 @@ const TOGGLES = [
   "post_reviews_to_channel",
   "maintenance_mode",
 ] as const;
-const NUMBERS = [
-  "order_expiry_minutes",
-  "referral_points_registration",
-  "referral_points_purchase",
-] as const;
+const NUMBERS = ["referral_points_registration", "referral_points_purchase"] as const;
 
 export function SettingsPage() {
   const q = useQuery({ queryKey: adminKeys.settings, queryFn: adminApi.settings });
@@ -49,6 +46,7 @@ function SettingsForm({ saved }: { saved: RuntimeSettings }) {
   const onError = useApiError();
   const qc = useQueryClient();
   const [draft, setDraft] = useState<RuntimeSettings>(saved);
+  const superAdmin = hasRole(useAdminRole(), "super_admin");
   const save = useMutation({
     mutationFn: (body: Partial<RuntimeSettings>) => adminApi.updateSettings(body),
     onSuccess: (data) => {
@@ -127,6 +125,14 @@ function SettingsForm({ saved }: { saved: RuntimeSettings }) {
           multiline
         />
       </Card>
+
+      {superAdmin && (
+        <>
+          <CardsSection />
+          <PaymentFields draft={draft} set={set} />
+          <BitrefillSection />
+        </>
+      )}
 
       <CategoriesSection />
       <EmojiSection />

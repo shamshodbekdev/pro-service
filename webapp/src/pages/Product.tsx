@@ -117,7 +117,7 @@ export function ProductPage({ productId }: { productId: number }) {
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
               {p.in_stock ? (
                 <Badge tone="success" icon={CircleCheck}>
-                  {p.stock <= 5
+                  {!p.on_demand && p.stock <= 5
                     ? t("catalog.stock_left", { count: p.stock })
                     : t("catalog.in_stock")}
                 </Badge>

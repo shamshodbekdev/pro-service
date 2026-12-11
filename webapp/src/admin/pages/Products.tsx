@@ -30,6 +30,7 @@ import {
 } from "../api";
 import { AdminHeader, Field, I18nFields, MoneyInput, Select, TextArea, TextInput } from "../common";
 import { hasRole, useAdminRole, usePick } from "../hooks";
+import { DeliveryCard } from "./DeliverySettings";
 
 export function ProductsPage() {
   const { t } = useTranslation();
@@ -154,6 +155,13 @@ function draftOf(p: AdminProduct | undefined): Draft {
     position: p?.position ?? 0,
     low_stock_threshold: p?.low_stock_threshold ?? 3,
     custom_emoji_id: p?.custom_emoji_id ?? "",
+    delivery_type: p?.delivery_type ?? "stock",
+    bitrefill_product_id: p?.bitrefill_product_id ?? "",
+    bitrefill_package_id: p?.bitrefill_package_id ?? "",
+    bitrefill_value: p?.bitrefill_value ?? "",
+    bitrefill_name: p?.bitrefill_name ?? "",
+    bitrefill_cost: p?.bitrefill_cost ?? "",
+    bitrefill_currency: p?.bitrefill_currency ?? "",
   };
 }
 
@@ -298,6 +306,7 @@ function ProductEditor({
             </Field>
           </div>
         </Card>
+        <DeliveryCard draft={draft} price={draft.price ?? 0} set={set} />
         <Card className="divide-y divide-line p-0">
           {(["is_active", "is_popular", "auto_renew_available"] as const).map((key) => (
             <div key={key} className="flex items-center justify-between gap-3 px-4 py-3">
@@ -349,7 +358,7 @@ function ProductEditor({
         </Card>
       </fieldset>
 
-      {!isNew && canEdit && (
+      {!isNew && canEdit && draft.delivery_type === "stock" && (
         <section>
           <SectionTitle>{t("admin.products.add_stock")}</SectionTitle>
           <Card className="space-y-3">

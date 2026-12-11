@@ -89,8 +89,6 @@
     "total": "<b>Jami: {total}</b>",
     "autorenew": "🔁 Avto-yangilash yoqilgan",
     "renewal": "🔁 Obunani uzaytirish",
-    "choose_method": "To'lov usulini tanlang 👇",
-    "valid_for": "{icon} Havola <b>{minutes} daqiqa</b> amal qiladi ({until} gacha). Muddat tugagach, mahsulotni qaytadan tanlang.",
     "promo_btn": "Promokod",
     "promo_remove": "Promokodni olib tashlash",
     "promo_prompt": "🎟 Promokodni yozing:",
@@ -107,33 +105,46 @@
     "leave_review": "Sharh qoldirish",
     "buy_again": "Yana sotib olish",
     "status": {
-      "pending": "⏳ To'lov kutilmoqda",
+      "awaiting_payment": "⏳ To'lov kutilmoqda",
+      "pending_review": "🧾 Chek tekshirilmoqda",
       "paid": "💳 To'langan",
+      "delivering": "📦 Tayyorlanmoqda",
       "delivered": "✅ Yetkazilgan",
+      "rejected": "⚠️ Chek rad etilgan",
       "expired": "⌛️ Muddati tugagan",
       "cancelled": "❌ Bekor qilingan",
+      "needs_attention": "📦 Tayyorlanmoqda",
       "refunded": "↩️ Qaytarilgan"
     },
-    "pay_btn": "To'lovga o'tish",
-    "choose_again_btn": "Qayta tanlash"
+    "choose_again_btn": "Qayta tanlash",
+    "view_btn": "Buyurtmani ko'rish",
+    "review_hint": "Administrator chekni tekshirmoqda — odatda bir necha daqiqa.",
+    "refunded_notice": "↩️ <b>Buyurtma {order_id}</b> bo'yicha {total} qaytarildi.\nSavollar bo'lsa — «Admin bilan aloqa»."
   },
   "pay": {
-    "title": "{icon} <b>TEST REJIMI</b> · {method}\n\nBuyurtma: <b>{order_id}</b>\nSumma: <b>{total}</b>\n\nBu sinov to'lovi — haqiqiy pul yechilmaydi.",
-    "open_page": "To'lov sahifasini ochish",
-    "confirm": "To'lovni tasdiqlash (test)",
-    "cancel": "To'lovni bekor qilish",
-    "cancelled": "To'lov bekor qilindi. Boshqa usulni tanlashingiz mumkin.",
-    "success": "✅ <b>To'lov qabul qilindi!</b>\nBuyurtma {order_id} — {total}",
-    "manual": "✅ To'lov qabul qilindi. Mahsulot tez orada administrator tomonidan yetkaziladi."
+    "amount": "💵 To'lov summasi: <b>{amount}</b>",
+    "card_title": "{icon} <b>Karta</b> {label}",
+    "card_holder": "👤 {name}",
+    "deadline": "{icon} To'lov va chek uchun <b>{minutes} daqiqa</b> ({until} gacha).",
+    "rejected": "{icon} <b>Avvalgi chek rad etildi:</b> {reason}\nTo'g'ri chekni qayta yuboring.",
+    "send_receipt_btn": "📎 Chekni yuborish",
+    "send_new_receipt_btn": "Yangi chek yuborish",
+    "receipt_prompt": "{icon} <b>{order_id}</b> uchun to'lov chekini yuboring — rasm (skrinshot) yoki PDF.\nSumma: <b>{amount}</b>",
+    "receipt_expected": "Iltimos, chekni rasm yoki PDF fayl ko'rinishida yuboring.",
+    "receipt_received": "{icon} <b>Chek qabul qilindi, admin tekshirmoqda.</b>\nBuyurtma: <b>{order_id}</b>\nTasdiqlangach, darhol xabar beramiz.",
+    "rejected_notice": "{icon} <b>Buyurtma {order_id}: chek rad etildi.</b>\nSabab: {reason}\n\nTo'g'ri chekni {until} gacha yuborishingiz yoki buyurtmani bekor qilishingiz mumkin.",
+    "success": "{icon} <b>To'lov tasdiqlandi!</b>\nBuyurtma {order_id} — {total}",
+    "preparing": "{icon} Buyurtmangiz tayyorlanmoqda, tez orada yetkaziladi."
   },
   "delivery": {
     "title": "{icon} <b>Buyurtma {order_id} yetkazildi!</b>\n<b>{name}</b>",
     "creds": "🔑 <b>Kirish ma'lumotlari:</b>\n<code>{creds}</code>",
     "valid_until": "📅 Amal qiladi: <b>{date}</b> gacha",
-    "test_note": "🧪 <i>Test rejimi: bu ma'lumotlar haqiqiy emas.</i>",
     "tip": "Ma'lumotlarni hech kimga bermang. Savollar bo'lsa — «Admin bilan aloqa».",
     "review_btn": "Sharh qoldirish",
-    "subs_btn": "Obunalarim"
+    "subs_btn": "Obunalarim",
+    "preparing": "{icon} <b>Buyurtma {order_id}</b> tayyorlanmoqda, tez orada yetkaziladi. Kutganingiz uchun rahmat!",
+    "preparing_short": "📦 Buyurtmangiz tayyorlanmoqda, tez orada yetkaziladi."
   },
   "history": {
     "title": "🧾 <b>Xaridlar tarixi</b> · {count} ta",

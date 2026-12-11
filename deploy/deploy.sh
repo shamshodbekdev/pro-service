@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # One-command update of a running installation (run as root from the repository).
 #   deploy/deploy.sh <docroot> <site-user>
-# Steps: dependencies → database backup → migrations → seed (new keys only, no demo stock)
+# Steps: dependencies → database backup → migrations → seed (new keys only, never stock)
 #        → Mini App build and publish → restart API and bot → health and webhook check.
 # Nothing outside this project is touched: no web server restart, no shared services.
 set -euo pipefail
@@ -25,7 +25,7 @@ step "migrations"
 "$REPO/backend/.venv/bin/alembic" upgrade head
 
 step "seed (adds new keys only; admin edits are kept)"
-"$REPO/backend/.venv/bin/pro-service" seed --no-stock
+"$REPO/backend/.venv/bin/pro-service" seed
 
 step "Mini App"
 bash "$REPO/deploy/publish-webapp.sh" "$DOCROOT" "$SITE_USER"

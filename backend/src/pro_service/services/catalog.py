@@ -11,6 +11,7 @@ from sqlalchemy import Select, func, or_, select
 from pro_service.core.exceptions import NotFoundError
 from pro_service.db.models import Category, Product
 from pro_service.db.uow import UnitOfWork, UowFactory
+from pro_service.domain.enums import DeliveryType
 
 
 class ProductSort(StrEnum):
@@ -35,8 +36,13 @@ class ProductView:
     reviews: int
 
     @property
+    def on_demand(self) -> bool:
+        """Bought from Bitrefill or fulfilled by an admin: no stock items to count."""
+        return self.product.delivery_type is not DeliveryType.STOCK
+
+    @property
     def in_stock(self) -> bool:
-        return self.stock > 0
+        return self.on_demand or self.stock > 0
 
 
 @dataclass(frozen=True, slots=True)

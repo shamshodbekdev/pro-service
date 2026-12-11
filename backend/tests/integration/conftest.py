@@ -5,17 +5,24 @@ from dataclasses import dataclass
 from datetime import timedelta
 
 import pytest
+from sqlalchemy import func, select
 
+from pro_service.bitrefill.client import BitrefillClient
+from pro_service.bitrefill.keys import BitrefillKeys
 from pro_service.core.config import Settings
 from pro_service.core.security import SecretBox
 from pro_service.db.base import utcnow
-from pro_service.db.models import Category, Product, StockItem, User
+from pro_service.db.models import Category, Order, PaymentCard, Product, StockItem, User
 from pro_service.db.uow import UowFactory
-from pro_service.delivery.demo.provider import DemoDeliveryProvider
-from pro_service.domain.enums import StockStatus
-from pro_service.payments.registry import PaymentRegistry
+from pro_service.delivery.base import DeliveryProvider
+from pro_service.delivery.bitrefill.provider import BitrefillDeliveryProvider
+from pro_service.delivery.manual.provider import ManualDeliveryProvider
+from pro_service.delivery.stock.provider import StockDeliveryProvider
+from pro_service.domain.enums import CardType, DeliveryType, StockStatus
 from pro_service.services.accounts import AccountService
-from pro_service.services.checkout import CheckoutService
+from pro_service.services.cards import CardService
+from pro_service.services.checkout import CheckoutService, ReceiptFile, ReviewResult
+from pro_service.services.fulfillment import FulfillmentService
 from pro_service.services.referral import ReferralService
 from pro_service.services.reviews import ReviewService
 from pro_service.services.settings import SettingsService
@@ -37,11 +44,24 @@ class Clock:
         self.now = self.now + timedelta(**kw)  # type: ignore[operator]
 
 
+BITREFILL_URL = "https://bitrefill.test/v2"
+CARD_NUMBER = "8600123412345678"
+ADMIN = 1352529899
+
+
+async def no_sleep(_: float) -> None:
+    return None
+
+
 @dataclass
 class World:
     uow: UowFactory
     runtime: SettingsService
     checkout: CheckoutService
+    fulfillment: FulfillmentService
+    bitrefill: BitrefillDeliveryProvider
+    keys: BitrefillKeys
+    cards: CardService
     accounts: AccountService
     subscriptions: SubscriptionService
     reviews: ReviewService
@@ -64,14 +84,63 @@ class World:
             await uow.commit()
             return user
 
-    async def product(self, *, price: int = 75_000, stock: int = 3, days: int = 30) -> Product:
+    async def card(
+        self, number: str = CARD_NUMBER, *, primary: bool = True, active: bool = True
+    ) -> PaymentCard:
+        async with self.uow() as uow:
+            card = PaymentCard(
+                number=number,
+                holder_name="ALI VALIYEV",
+                card_type=CardType.HUMO,
+                bank="Test bank",
+                is_primary=primary,
+                is_active=active,
+            )
+            uow.cards.add(card)
+            await uow.commit()
+            return card
+
+    async def admin_stock(self, product_id: int, payload: str) -> None:
+        async with self.uow() as uow:
+            uow.session.add(
+                StockItem(
+                    product_id=product_id,
+                    payload_enc=self.box.encrypt(payload),
+                    payload_hash=hashlib.sha256(payload.encode()).hexdigest(),
+                    status=StockStatus.AVAILABLE,
+                )
+            )
+            await uow.commit()
+
+    async def receipt(self, order_id: int, user_id: int) -> None:
+        await self.checkout.submit_receipt(
+            order_id, user_id, ReceiptFile(kind="photo", file_id=f"file-{order_id}")
+        )
+
+    async def pay(self, order: Order, user_id: int | None = None) -> ReviewResult:
+        """Receipt and approval: the order is paid through the manual flow."""
+        await self.receipt(order.id, user_id or order.user_id)
+        return await self.checkout.approve(order.id, admin_id=ADMIN)
+
+    async def product(
+        self,
+        *,
+        price: int = 75_000,
+        stock: int = 3,
+        days: int = 30,
+        delivery: DeliveryType = DeliveryType.STOCK,
+        bitrefill: str | None = None,
+        package: str | None = "pkg-10",
+    ) -> Product:
         async with self.uow() as uow:
             cat = await uow.categories.get_by_slug("t")
             if cat is None:
                 cat = Category(slug="t", name={"uz": "Test"}, position=0)
                 uow.categories.add(cat)
                 await uow.flush()
-            n = len(await uow.products.stock_counts()) + 1
+            n = (
+                await uow.session.execute(select(func.count()).select_from(Product))
+            ).scalar_one() + 1
             product = Product(
                 category_id=cat.id,
                 slug=f"p-{n}-{price}",
@@ -79,6 +148,9 @@ class World:
                 name={"uz": f"Product {n}", "ru": f"Товар {n}", "en": f"Product {n}"},
                 duration_days=days,
                 price_tiyin=price * 100,
+                delivery_type=delivery,
+                bitrefill_product_id=bitrefill,
+                bitrefill_package_id=package if bitrefill else None,
             )
             uow.products.add(product)
             await uow.flush()
@@ -102,18 +174,40 @@ async def world(
 ) -> World:
     runtime = SettingsService(uow_factory, ttl=0)
     clock = Clock()
-    checkout = CheckoutService(
-        uow=uow_factory,
-        runtime=runtime,
-        payments=PaymentRegistry(settings),
-        delivery=DemoDeliveryProvider(secret_box),
-        box=secret_box,
-        clock=clock,
+    keys = BitrefillKeys(
+        uow_factory,
+        secret_box,
+        settings,
+        ttl=0,
+        client_factory=lambda key: BitrefillClient(key, base_url=BITREFILL_URL, sleep=no_sleep),
     )
-    return World(
+    stock = StockDeliveryProvider(secret_box)
+    bitrefill = BitrefillDeliveryProvider(uow_factory, keys, secret_box, clock=clock)
+    providers: dict[DeliveryType, DeliveryProvider] = {
+        DeliveryType.STOCK: stock,
+        DeliveryType.BITREFILL: bitrefill,
+        DeliveryType.MANUAL: ManualDeliveryProvider(),
+    }
+    checkout = CheckoutService(
+        uow=uow_factory, runtime=runtime, providers=providers, box=secret_box, clock=clock
+    )
+    fulfillment = FulfillmentService(
+        uow=uow_factory,
+        checkout=checkout,
+        bitrefill=bitrefill,
+        stock=stock,
+        clock=clock,
+        sleep=no_sleep,
+    )
+    checkout.post_payment_hooks.append(fulfillment.on_paid)
+    world = World(
         uow=uow_factory,
         runtime=runtime,
         checkout=checkout,
+        fulfillment=fulfillment,
+        bitrefill=bitrefill,
+        keys=keys,
+        cards=CardService(uow_factory),
         accounts=AccountService(uow_factory, runtime, settings.super_admin_ids),
         subscriptions=SubscriptionService(uow_factory, checkout),
         reviews=ReviewService(uow_factory),
@@ -122,3 +216,5 @@ async def world(
         box=secret_box,
         clock=clock,
     )
+    await world.card()
+    return world

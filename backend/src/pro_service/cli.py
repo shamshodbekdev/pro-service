@@ -27,9 +27,9 @@ async def _with_container(fn: Callable[[Container], Awaitable[int]]) -> int:
         await container.close()
 
 
-async def cmd_seed(c: Container, *, no_stock: bool) -> int:
+async def cmd_seed(c: Container, *, demo_stock: bool) -> int:
     async with c.uow() as uow:
-        report = await seed(uow, c.secret_box, with_stock=not no_stock)
+        report = await seed(uow, c.secret_box, with_stock=demo_stock)
     print(
         f"seeded: categories+{report.categories} products+{report.products} "
         f"stock+{report.stock_added} banners+{report.banners} emoji+{report.emoji}"
@@ -158,6 +158,16 @@ async def cmd_emoji_check(c: Container, *, send_to: list[int]) -> int:
     return 1 if missing else 0
 
 
+async def cmd_cleanup_demo(c: Container, *, dry_run: bool) -> int:
+    from pro_service.services.cleanup import cleanup_demo
+
+    report = await cleanup_demo(c.uow, c.secret_box, dry_run=dry_run)
+    print("DRY RUN: nothing was changed" if dry_run else "demo data removed:")
+    for line in report.lines():
+        print(f"  {line}")
+    return 0
+
+
 def mask_webhook_url(url: str) -> str:
     """Hide the secret part of the webhook path: ``https://host/tg-abcd…`` → ``/tg-ab***``."""
     head, sep, tail = url.partition("/tg-")
@@ -195,8 +205,11 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="pro-service", description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
 
-    p_seed = sub.add_parser("seed", help="fill the database with the demo catalog (idempotent)")
-    p_seed.add_argument("--no-stock", action="store_true", help="do not add demo stock items")
+    p_seed = sub.add_parser("seed", help="fill the database with the starter catalog (idempotent)")
+    p_seed.add_argument(
+        "--demo-stock", action="store_true", help="also add fake stock items (development only)"
+    )
+    p_seed.add_argument("--no-stock", action="store_true", help=argparse.SUPPRESS)  # old default
 
     p_admin = sub.add_parser("create-admin", help="grant admin rights to a Telegram user id")
     p_admin.add_argument("user_id", type=int)
@@ -204,6 +217,8 @@ def main(argv: list[str] | None = None) -> int:
 
     sub.add_parser("backup", help="dump the database now (pg_dump, with rotation)")
     sub.add_parser("bot-status", help="show the webhook and menu button Telegram has on record")
+    p_clean = sub.add_parser("cleanup-demo", help="remove Stage-1 demo orders and demo stock")
+    p_clean.add_argument("--dry-run", action="store_true", help="only report what would go")
     p_emoji = sub.add_parser("emoji-check", help="verify custom emoji ids with Telegram")
     p_emoji.add_argument(
         "--send", type=int, action="append", default=[], help="chat id to send a showcase to"
@@ -211,13 +226,15 @@ def main(argv: list[str] | None = None) -> int:
 
     args = parser.parse_args(argv)
     if args.command == "seed":
-        return asyncio.run(_with_container(lambda c: cmd_seed(c, no_stock=args.no_stock)))
+        return asyncio.run(_with_container(lambda c: cmd_seed(c, demo_stock=args.demo_stock)))
     if args.command == "create-admin":
         return asyncio.run(
             _with_container(lambda c: cmd_create_admin(c, user_id=args.user_id, role=args.role))
         )
     if args.command == "backup":
         return asyncio.run(_with_container(cmd_backup))
+    if args.command == "cleanup-demo":
+        return asyncio.run(_with_container(lambda c: cmd_cleanup_demo(c, dry_run=args.dry_run)))
     if args.command == "bot-status":
         return asyncio.run(cmd_bot_status())
     if args.command == "emoji-check":

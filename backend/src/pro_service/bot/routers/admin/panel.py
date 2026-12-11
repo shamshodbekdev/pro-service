@@ -28,6 +28,8 @@ def panel_text(ui: UI, d: Dashboard) -> str:
         manual=d.manual_delivery,
         tickets=d.open_tickets,
         reviews=d.pending_reviews,
+        review=d.pending_review,
+        attention=d.needs_attention,
     )
 
 
@@ -40,7 +42,15 @@ async def admin_panel(message: Message, ui: UI, services: Services) -> None:
             [ui.btn(ui.t("admin.open_panel"), web_app=ui.webapp_url("/admin"), style="primary")]
         )
         shortcuts = []
-        if d.manual_delivery or d.pending_orders:
+        if d.pending_review:
+            shortcuts.append(
+                ui.btn(
+                    ui.t("admin.open_payments", count=d.pending_review),
+                    web_app=ui.webapp_url("/admin/payments"),
+                    style="success",
+                )
+            )
+        if d.manual_delivery or d.needs_attention:
             shortcuts.append(
                 ui.btn(ui.t("admin.open_orders"), web_app=ui.webapp_url("/admin/orders"))
             )

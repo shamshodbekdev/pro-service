@@ -26,7 +26,13 @@ from pro_service.db.repositories.misc import (
     EmojiRepository,
     SettingsRepository,
 )
-from pro_service.db.repositories.orders import OrderRepository, PaymentRepository
+from pro_service.db.repositories.orders import (
+    CardRepository,
+    OrderRepository,
+    PaymentRepository,
+    PurchaseRepository,
+    ReceiptRepository,
+)
 from pro_service.db.repositories.promo import PromoRepository
 from pro_service.db.repositories.referral import ReferralRepository
 from pro_service.db.repositories.reviews import ReviewRepository
@@ -60,6 +66,9 @@ class UnitOfWork:
         self.stock = StockRepository(s)
         self.orders = OrderRepository(s)
         self.payments = PaymentRepository(s)
+        self.cards = CardRepository(s)
+        self.receipts = ReceiptRepository(s)
+        self.purchases = PurchaseRepository(s)
         self.subscriptions = SubscriptionRepository(s)
         self.promo = PromoRepository(s)
         self.reviews = ReviewRepository(s)

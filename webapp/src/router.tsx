@@ -11,6 +11,7 @@ import { useTranslation } from "react-i18next";
 
 import type { StatusSearch } from "@/admin/pages/Inbox";
 import type { OrdersSearch } from "@/admin/pages/Orders";
+import type { PaymentsSearch } from "@/admin/pages/Payments";
 import type { UsersSearch } from "@/admin/pages/Users";
 import { RequireRegistered } from "@/components/Gate";
 import { Layout } from "@/components/Layout";
@@ -19,7 +20,6 @@ import { CatalogPage, type CatalogSearch } from "@/pages/Catalog";
 import { HomePage } from "@/pages/Home";
 import { OrderPage } from "@/pages/Order";
 import { OrdersPage } from "@/pages/Orders";
-import { PayPage } from "@/pages/Pay";
 import { ProductPage } from "@/pages/Product";
 import { ProfilePage } from "@/pages/Profile";
 import { ReferralPage } from "@/pages/Referral";
@@ -101,14 +101,6 @@ const orderRoute = createRoute({
     return <OrderPage key={orderId} orderRef={orderId} />;
   }),
 });
-const payRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/pay/$externalId",
-  component: registered(function Pay() {
-    const { externalId } = payRoute.useParams();
-    return <PayPage externalId={externalId} />;
-  }),
-});
 const ordersRoute = route("/orders", registered(OrdersPage));
 const subscriptionsRoute = route("/subscriptions", registered(SubscriptionsPage));
 const profileRoute = route("/profile", registered(ProfilePage));
@@ -126,6 +118,7 @@ const users = () => import("@/admin/pages/Users");
 const inbox = () => import("@/admin/pages/Inbox");
 const marketing = () => import("@/admin/pages/Marketing");
 const system = () => import("@/admin/pages/System");
+const payments = () => import("@/admin/pages/Payments");
 const DashboardPage = lazyRouteComponent(() => import("@/admin/pages/Dashboard"), "DashboardPage");
 const BroadcastPage = lazyRouteComponent(() => import("@/admin/pages/Broadcast"), "BroadcastPage");
 const AdminOrdersPage = lazyRouteComponent(orders, "OrdersPage");
@@ -140,6 +133,7 @@ const TicketChatPage = lazyRouteComponent(inbox, "TicketChatPage");
 const PromosPage = lazyRouteComponent(marketing, "PromosPage");
 const BannersPage = lazyRouteComponent(marketing, "BannersPage");
 const SettingsPage = lazyRouteComponent(system, "SettingsPage");
+const PaymentsPage = lazyRouteComponent(payments, "PaymentsPage");
 const AdminsPage = lazyRouteComponent(system, "AdminsPage");
 const AuditPage = lazyRouteComponent(system, "AuditPage");
 
@@ -173,6 +167,18 @@ const adminOrder = createRoute({
   component: function AdminOrder() {
     const { orderId } = adminOrder.useParams();
     return <OrderDetailPage key={orderId} orderId={Number(orderId)} />;
+  },
+});
+const adminPayments = createRoute({
+  getParentRoute: () => adminRoute,
+  path: "/payments",
+  validateSearch: (s: Record<string, unknown>): PaymentsSearch => ({
+    status: str(s.status),
+    q: str(s.q),
+    page: num(s.page),
+  }),
+  component: function AdminPayments() {
+    return <PaymentsPage search={adminPayments.useSearch()} />;
   },
 });
 const adminProducts = adminChild("/products", ProductsPage);
@@ -236,6 +242,7 @@ const adminTicket = createRoute({
 
 const adminTree = adminRoute.addChildren([
   adminDashboard,
+  adminPayments,
   adminOrders,
   adminOrder,
   adminProducts,
@@ -262,7 +269,6 @@ export const routeTree = rootRoute.addChildren([
   searchRoute,
   productRoute,
   orderRoute,
-  payRoute,
   ordersRoute,
   subscriptionsRoute,
   profileRoute,

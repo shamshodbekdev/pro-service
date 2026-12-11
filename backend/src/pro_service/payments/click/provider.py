@@ -16,7 +16,6 @@ from pro_service.payments.base import PaymentIntent, PaymentRequest
 
 class ClickProvider:
     name = "click"
-    is_test = False
 
     def __init__(self, settings: Settings) -> None:
         self.service_id = settings.click_service_id

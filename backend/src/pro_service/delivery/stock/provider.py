@@ -5,7 +5,7 @@ from pro_service.db.base import utcnow
 from pro_service.db.models import Order
 from pro_service.db.uow import UnitOfWork
 from pro_service.delivery.base import Delivery
-from pro_service.domain.enums import StockStatus
+from pro_service.domain.enums import DeliveryType, StockStatus
 
 
 class StockDeliveryProvider:
@@ -15,7 +15,7 @@ class StockDeliveryProvider:
     concurrent buyers never receive the same item.
     """
 
-    test_mode = False
+    kind = DeliveryType.STOCK
 
     def __init__(self, box: SecretBox) -> None:
         self._box = box
@@ -28,8 +28,4 @@ class StockDeliveryProvider:
             return None
         item.status = StockStatus.SOLD
         item.sold_at = utcnow()
-        return Delivery(
-            credentials=self._box.decrypt(item.payload_enc),
-            stock_item_id=item.id,
-            test_mode=self.test_mode,
-        )
+        return Delivery(self._box.decrypt(item.payload_enc), DeliveryType.STOCK, item.id)

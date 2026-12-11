@@ -44,8 +44,10 @@ def _database_url() -> str | None:
 
 
 @pytest.fixture(scope="session")
-def settings() -> Settings:
+def settings(tmp_path_factory: pytest.TempPathFactory) -> Settings:
     return Settings(
+        media_dir=tmp_path_factory.mktemp("media"),  # never the real folders
+        receipt_dir=tmp_path_factory.mktemp("receipts"),
         bot_token=TEST_BOT_TOKEN,  # type: ignore[arg-type]
         database_url="postgresql+asyncpg://unused/unused",  # type: ignore[arg-type]
         stock_encryption_key=FERNET_KEY,  # type: ignore[arg-type]
@@ -99,7 +101,7 @@ def uow_factory(session_factory: async_sessionmaker[AsyncSession]) -> UowFactory
 
 
 _TABLES = (
-    "audit_log, emoji_registry, required_channels, settings, broadcasts, ticket_messages, "
+    "bitrefill_purchases, receipts, payment_cards, audit_log, emoji_registry, required_channels, settings, broadcasts, ticket_messages, "
     "support_tickets, referral_events, contests, reviews, subscriptions, payments, "
     "promo_redemptions, promo_code_products, stock_items, orders, promo_codes, banners, "
     "products, categories, admins, users"

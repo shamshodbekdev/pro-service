@@ -54,7 +54,6 @@ DEFAULT_EMOJI: dict[str, EmojiDef] = {
     "pay.payme": EmojiDef("💳", "Payme"),
     "pay.click": EmojiDef("💠", "Click"),
     "pay.timer": EmojiDef("⏱", "Payment timer"),
-    "pay.test": EmojiDef("🧪", "Test mode badge"),
     "status.ok": EmojiDef("✅", "Success"),
     "status.fail": EmojiDef("❌", "Failure"),
     "status.wait": EmojiDef("⏳", "Pending"),

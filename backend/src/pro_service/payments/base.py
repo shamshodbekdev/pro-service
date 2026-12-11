@@ -1,10 +1,10 @@
 """Payment provider contract.
 
-Stage 1 uses :class:`~pro_service.payments.demo.provider.DemoPaymentProvider`.
-Stage 2 implements the same protocol for Payme and Click and flips ``PAYMENT_MODE``.
+Stage 1 takes payments by card transfer, confirmed by an admin (``PAYMENT_MODE=manual``,
+see ``services.checkout``). Stage 2 implements this protocol for Payme and Click.
 Providers never touch the database: they translate between our orders and the
-provider's API. The confirmation flow itself lives in ``services.checkout`` and is
-identical for every provider (demo confirm = real webhook).
+provider's API. A confirmed provider payment will go through the same paid-order core
+as an admin approval (``CheckoutService._mark_paid``).
 """
 
 from __future__ import annotations
@@ -46,7 +46,6 @@ class PaymentEvent:
 @runtime_checkable
 class PaymentProvider(Protocol):
     name: str
-    is_test: bool
 
     async def create_payment(self, request: PaymentRequest) -> PaymentIntent:
         """Register a payment with the provider and return where to send the user."""

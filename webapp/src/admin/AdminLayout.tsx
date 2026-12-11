@@ -1,7 +1,9 @@
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
 import clsx from "clsx";
 import { AnimatePresence, motion } from "framer-motion";
+import { useQuery } from "@tanstack/react-query";
 import {
+  Banknote,
   Boxes,
   ChartNoAxesColumn,
   History,
@@ -26,7 +28,7 @@ import { Empty, Spinner } from "@/components/ui";
 import { useMe } from "@/hooks/queries";
 import { haptic } from "@/lib/telegram";
 
-import type { AdminRole } from "./api";
+import { adminApi, adminKeys, type AdminRole, type Counters } from "./api";
 import { hasRole } from "./hooks";
 
 interface NavItem {
@@ -34,6 +36,7 @@ interface NavItem {
   key: string;
   icon: LucideIcon;
   min: AdminRole;
+  badge?: "pending_review" | "needs_attention" | "open_tickets";
 }
 
 const NAV: { group: string; items: NavItem[] }[] = [
@@ -41,8 +44,27 @@ const NAV: { group: string; items: NavItem[] }[] = [
     group: "overview",
     items: [
       { to: "/admin", key: "dashboard", icon: ChartNoAxesColumn, min: "support" },
-      { to: "/admin/orders", key: "orders", icon: Receipt, min: "support" },
-      { to: "/admin/tickets", key: "tickets", icon: MessageCircle, min: "support" },
+      {
+        to: "/admin/payments",
+        key: "payments",
+        icon: Banknote,
+        min: "admin",
+        badge: "pending_review",
+      },
+      {
+        to: "/admin/orders",
+        key: "orders",
+        icon: Receipt,
+        min: "support",
+        badge: "needs_attention",
+      },
+      {
+        to: "/admin/tickets",
+        key: "tickets",
+        icon: MessageCircle,
+        min: "support",
+        badge: "open_tickets",
+      },
       { to: "/admin/reviews", key: "reviews", icon: Star, min: "support" },
     ],
   },
@@ -70,14 +92,25 @@ function isActive(pathname: string, to: string): boolean {
   return to === "/admin" ? pathname === "/admin" : pathname === to || pathname.startsWith(`${to}/`);
 }
 
+/** Menu badge numbers, refreshed every 20 s while the panel is open. */
+function useCounters() {
+  return useQuery({
+    queryKey: adminKeys.counters,
+    queryFn: adminApi.counters,
+    refetchInterval: 20_000,
+  });
+}
+
 function Sidebar({
   role,
   pathname,
   onNavigate,
+  counters,
 }: {
   role: AdminRole;
   pathname: string;
   onNavigate?: () => void;
+  counters?: Counters;
 }) {
   const { t } = useTranslation();
   return (
@@ -100,8 +133,9 @@ function Sidebar({
               {t(`admin.nav_groups.${group}`)}
             </p>
             <ul className="space-y-0.5">
-              {visible.map(({ to, key, icon: Icon }) => {
+              {visible.map(({ to, key, icon: Icon, badge }) => {
                 const active = isActive(pathname, to);
+                const count = badge ? (counters?.[badge] ?? 0) : 0;
                 return (
                   <li key={to}>
                     <Link
@@ -117,7 +151,17 @@ function Sidebar({
                       )}
                     >
                       <Icon className="size-[18px]" strokeWidth={active ? 2.4 : 2} />
-                      {t(`admin.nav.${key}`)}
+                      <span className="min-w-0 flex-1 truncate">{t(`admin.nav.${key}`)}</span>
+                      {count > 0 && (
+                        <span
+                          className={clsx(
+                            "min-w-6 rounded-full px-1.5 text-center text-xs leading-6 font-bold text-white tabular-nums",
+                            badge === "open_tickets" ? "bg-accent" : "bg-danger",
+                          )}
+                        >
+                          {count > 99 ? "99+" : count}
+                        </span>
+                      )}
                     </Link>
                   </li>
                 );
@@ -143,6 +187,8 @@ export function AdminLayout() {
   const me = useMe();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const [open, setOpen] = useState(false);
+  const counters = useCounters();
+  const total = (counters.data?.pending_review ?? 0) + (counters.data?.needs_attention ?? 0);
 
   if (me.isPending)
     return (
@@ -161,7 +207,7 @@ export function AdminLayout() {
   return (
     <div className="min-h-screen lg:flex">
       <aside className="sticky top-0 hidden h-screen w-64 shrink-0 border-r border-line bg-surface lg:block">
-        <Sidebar role={role} pathname={pathname} />
+        <Sidebar role={role} pathname={pathname} counters={counters.data} />
       </aside>
 
       <div className="min-w-0 flex-1">
@@ -172,9 +218,12 @@ export function AdminLayout() {
               haptic.tap();
               setOpen(true);
             }}
-            className="grid size-10 place-items-center rounded-xl text-text active:bg-surface-2"
+            className="relative grid size-10 place-items-center rounded-xl text-text active:bg-surface-2"
           >
             <Menu className="size-5" />
+            {total > 0 && (
+              <span className="absolute top-1.5 right-1.5 size-2.5 rounded-full bg-danger ring-2 ring-surface" />
+            )}
           </button>
           <p className="truncate font-bold">{t("admin.title")}</p>
         </div>
@@ -207,7 +256,12 @@ export function AdminLayout() {
               >
                 <X className="size-5" />
               </button>
-              <Sidebar role={role} pathname={pathname} onNavigate={() => setOpen(false)} />
+              <Sidebar
+                role={role}
+                pathname={pathname}
+                counters={counters.data}
+                onNavigate={() => setOpen(false)}
+              />
             </motion.aside>
           </>
         )}
