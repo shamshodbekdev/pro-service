@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 
 from pro_service.core.exceptions import NotFoundError, ValidationError
@@ -34,11 +34,24 @@ class CardInput:
     bank: str = ""
     is_primary: bool = False
     is_active: bool = True
+    label: str = ""
+    auto_enabled: bool = False
 
 
 class CardService:
-    def __init__(self, uow: UowFactory) -> None:
+    """One card list for receipt and automatic (HUMO) payments.
+
+    Every change bumps the listener's configuration version, so watched cards are added
+    or removed on the running listener without a restart.
+    """
+
+    def __init__(self, uow: UowFactory, on_change: Callable[[], Awaitable[None]] | None = None):
         self._uow = uow
+        self._on_change = on_change
+
+    async def _changed(self) -> None:
+        if self._on_change is not None:
+            await self._on_change()
 
     async def list(self) -> Sequence[PaymentCard]:
         async with self._uow() as uow:
@@ -70,6 +83,15 @@ class CardService:
             card.bank = data.bank.strip()[:64]
             card.is_active = data.is_active
             card.is_primary = data.is_primary and data.is_active
+            card.label = " ".join(data.label.split())[:64]
+            card.auto_enabled = data.auto_enabled
+            if card.auto_enabled and card.card_type is not CardType.HUMO:
+                raise ValidationError("card_auto_humo_only")
+            if card.auto_enabled and card.is_active:
+                # Matching uses the last four digits: two watched cards must differ there.
+                for other in await uow.cards.active():
+                    if other.id != card.id and other.auto_enabled and other.last4 == card.last4:
+                        raise ValidationError("card_last4_duplicate")
             await uow.flush()
             await self._one_primary(uow, card)
             uow.audit.record(
@@ -77,10 +99,16 @@ class CardService:
                 "card.create" if card_id is None else "card.update",
                 "card",
                 card.id,
-                {"card": card.masked, "active": card.is_active, "primary": card.is_primary},
+                {
+                    "card": card.masked,
+                    "active": card.is_active,
+                    "primary": card.is_primary,
+                    "auto": card.auto_enabled,
+                },
             )
             await uow.commit()
-            return card
+        await self._changed()
+        return card
 
     async def delete(self, card_id: int, *, admin_id: int) -> None:
         async with self._uow() as uow:
@@ -91,6 +119,7 @@ class CardService:
             await uow.cards.delete(card)
             uow.audit.record(admin_id, "card.delete", "card", card_id, {"card": masked})
             await uow.commit()
+        await self._changed()
 
     @staticmethod
     async def _one_primary(uow: UnitOfWork, chosen: PaymentCard) -> None:

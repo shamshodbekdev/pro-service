@@ -46,9 +46,27 @@ class Recorder:
         self.refunded.append(order.id)
 
 
+def product_payload(*, price: float = 10.5, in_stock: bool = True) -> dict[str, Any]:
+    return {
+        "data": {
+            "id": "steam-usa",
+            "name": "Steam USA",
+            "currency": "USD",
+            "in_stock": in_stock,
+            "packages": [{"package_id": "steam-usa<&>10", "value": "10", "price": price}],
+        }
+    }
+
+
 @pytest.fixture
 def api() -> Any:
+    """Bitrefill mock. The live product and the balance (read before every purchase)
+    answer by default; tests replace ``routes["product"]`` / ``routes["balance"]``."""
     with respx.mock(base_url=BITREFILL_URL, assert_all_called=False) as router:
+        router.get("/products/steam-usa", name="product").respond(200, json=product_payload())
+        router.get("/accounts/balance", name="balance").respond(
+            200, json={"data": {"balance": 1000, "currency": "USD"}}
+        )
         yield router
 
 

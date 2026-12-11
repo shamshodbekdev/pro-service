@@ -5,6 +5,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+- HUMO automatic payments: backend ready, inactive; see docs/ROADMAP.md.
+
+## [1.2.0] - 2026-12-12
+
+### Added
+- Pricing engine (ADR-0017) and the admin «Narxlar / Pricing» page:
+  - $ and so'm cost, rate, markup or manual mode, profit, availability;
+  - filters, search and sort, live preview, bulk markup, price history;
+  - rate panel (Central Bank auto or manual, buffer, «Refresh now»);
+  - rounding, nice ending and minimum-profit guard, with unprofitable alerts.
+- Bitrefill sync, scheduled and «Sync now»: cost, packages, availability (hide or «vaqtincha mavjud emas»), admin alerts.
+- Live price, availability and balance check before every Bitrefill purchase; a cost rise over the tolerance goes to needs_attention with «Buy at the new price».
+- Card label; card strategy (primary, round robin, least loaded).
+
+### Changed
+- `usd_uzs_rate` and `card_rotation` settings were replaced by the pricing settings and `card_strategy` (data migrated).
+- Payment confirmation text: «To'lov qabul qilindi ✅».
 
 ## [1.1.0] - 2026-12-11
 

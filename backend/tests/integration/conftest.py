@@ -1,9 +1,12 @@
 from __future__ import annotations
 
 import hashlib
+import random
 from dataclasses import dataclass
 from datetime import timedelta
+from typing import Any
 
+import fakeredis.aioredis
 import pytest
 from sqlalchemy import func, select
 
@@ -19,10 +22,14 @@ from pro_service.delivery.bitrefill.provider import BitrefillDeliveryProvider
 from pro_service.delivery.manual.provider import ManualDeliveryProvider
 from pro_service.delivery.stock.provider import StockDeliveryProvider
 from pro_service.domain.enums import CardType, DeliveryType, StockStatus
+from pro_service.humo.health import HealthBoard
 from pro_service.services.accounts import AccountService
 from pro_service.services.cards import CardService
 from pro_service.services.checkout import CheckoutService, ReceiptFile, ReviewResult
 from pro_service.services.fulfillment import FulfillmentService
+from pro_service.services.humo import HumoPayments
+from pro_service.services.pricing import PricingService
+from pro_service.services.provider_sync import ProviderSync
 from pro_service.services.referral import ReferralService
 from pro_service.services.reviews import ReviewService
 from pro_service.services.settings import SettingsService
@@ -69,6 +76,35 @@ class World:
     support: SupportService
     box: SecretBox
     clock: Clock
+    redis: Any
+    board: HealthBoard
+    pricing: PricingService
+    sync: ProviderSync
+    humo: HumoPayments
+
+    async def listener_up(self, up: bool = True) -> None:
+        """Pretend the HUMO listener process is (or is not) connected."""
+        if up:
+            await self.board.write(state="connected", account="Shop (@shop)", cards=1)
+        else:
+            await self.redis.delete("ps:humo:health")
+
+    async def auto_card(
+        self, number: str = "9860111122224444", *, primary: bool = False
+    ) -> PaymentCard:
+        async with self.uow() as uow:
+            card = PaymentCard(
+                number=number,
+                holder_name="SHOP OWNER",
+                card_type=CardType.HUMO,
+                bank="Test bank",
+                is_primary=primary,
+                is_active=True,
+                auto_enabled=True,
+            )
+            uow.cards.add(card)
+            await uow.commit()
+            return card
 
     async def user(self, uid: int, *, referrer: int | None = None, registered: bool = True) -> User:
         async with self.uow() as uow:
@@ -169,6 +205,14 @@ class World:
 
 
 @pytest.fixture
+def telegram_factory() -> Any:
+    """The Telegram client used by the HUMO login wizard; HUMO tests replace it."""
+    from pro_service.humo.login import telethon_client
+
+    return telethon_client
+
+
+@pytest.fixture
 async def world(
     clean_db: None, uow_factory: UowFactory, settings: Settings, secret_box: SecretBox
 ) -> World:
@@ -182,15 +226,30 @@ async def world(
         client_factory=lambda key: BitrefillClient(key, base_url=BITREFILL_URL, sleep=no_sleep),
     )
     stock = StockDeliveryProvider(secret_box)
-    bitrefill = BitrefillDeliveryProvider(uow_factory, keys, secret_box, clock=clock)
+    bitrefill = BitrefillDeliveryProvider(
+        uow_factory, keys, secret_box, runtime=runtime, clock=clock
+    )
+    redis = fakeredis.aioredis.FakeRedis(decode_responses=True)
+    board = HealthBoard(redis)
     providers: dict[DeliveryType, DeliveryProvider] = {
         DeliveryType.STOCK: stock,
         DeliveryType.BITREFILL: bitrefill,
         DeliveryType.MANUAL: ManualDeliveryProvider(),
     }
     checkout = CheckoutService(
-        uow=uow_factory, runtime=runtime, providers=providers, box=secret_box, clock=clock
+        uow=uow_factory,
+        runtime=runtime,
+        providers=providers,
+        box=secret_box,
+        clock=clock,
+        listener_up=board.listener_up,
+        rng=random.Random(7),
     )
+    pricing = PricingService(uow_factory, runtime, clock=clock)
+
+    async def account_currency() -> str | None:
+        return "USD"
+
     fulfillment = FulfillmentService(
         uow=uow_factory,
         checkout=checkout,
@@ -207,7 +266,7 @@ async def world(
         fulfillment=fulfillment,
         bitrefill=bitrefill,
         keys=keys,
-        cards=CardService(uow_factory),
+        cards=CardService(uow_factory, on_change=board.bump_config),
         accounts=AccountService(uow_factory, runtime, settings.super_admin_ids),
         subscriptions=SubscriptionService(uow_factory, checkout),
         reviews=ReviewService(uow_factory),
@@ -215,6 +274,20 @@ async def world(
         support=SupportService(uow_factory),
         box=secret_box,
         clock=clock,
+        redis=redis,
+        board=board,
+        pricing=pricing,
+        sync=ProviderSync(
+            uow_factory,
+            keys,
+            pricing,
+            runtime,
+            redis,
+            account_currency=account_currency,
+            clock=clock,
+            gap=0,
+        ),
+        humo=HumoPayments(uow_factory, checkout, runtime, secret_box, board, clock=clock),
     )
     await world.card()
     return world

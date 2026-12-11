@@ -101,6 +101,31 @@ class CardType(StrEnum):
     OTHER = "other"
 
 
+class PriceMode(StrEnum):
+    """How a product's selling price is set (pricing engine, ADR-0017)."""
+
+    MARKUP = "markup"  # cost in so'm × (1 + markup %), recalculated when cost or rate moves
+    MANUAL = "manual"  # the admin's exact price; never changed automatically
+
+
+class PayFlow(StrEnum):
+    """How an order's payment is confirmed (ADR-0018)."""
+
+    AUTO = "auto"  # HUMO notification with the unique amount; no admin needed
+    RECEIPT = "receipt"  # the customer sends a receipt, an admin approves it
+
+
+class HumoTxStatus(StrEnum):
+    """One incoming HUMO transfer as the listener saw it."""
+
+    NEW = "new"  # stored by the listener, not matched yet
+    MATCHED = "matched"  # paid an order automatically
+    UNMATCHED = "unmatched"  # no order: waits for an admin
+    ATTACHED = "attached"  # an admin attached it to an order
+    IGNORED = "ignored"  # an admin dismissed it (not a customer payment)
+    REFUNDED = "refunded"  # an admin sent the money back
+
+
 class ReceiptStatus(StrEnum):
     PENDING = "pending"
     APPROVED = "approved"

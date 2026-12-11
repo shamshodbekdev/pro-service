@@ -202,7 +202,7 @@ async def test_users_promos_banners_and_settings(api: Api) -> None:
     assert r.status_code == 204
 
     settings = (await api.get("/api/v1/admin/settings", SUPER)).json()
-    assert "payment_mode" not in settings and settings["order_expiry_minutes"] == 30
+    assert settings["payment_mode"] == "manual" and settings["order_expiry_minutes"] == 30
     patched = (
         await api.patch("/api/v1/admin/settings", SUPER, {"order_expiry_minutes": 20})
     ).json()
@@ -355,12 +355,12 @@ async def test_payment_settings_need_super_admin(api: Api) -> None:
             {
                 "order_expiry_minutes": 45,
                 "receipt_reminder_minutes": 5,
-                "card_rotation": True,
+                "card_strategy": "round_robin",
                 "payment_instructions": {"uz": "Aniq summani o'tkazing", "ru": "", "en": ""},
             },
         )
     ).json()
-    assert changed["order_expiry_minutes"] == 45 and changed["card_rotation"] is True
+    assert changed["order_expiry_minutes"] == 45 and changed["card_strategy"] == "round_robin"
     assert (
         await api.patch("/api/v1/admin/settings", SUPER, {"order_expiry_minutes": 1})
     ).status_code == 422

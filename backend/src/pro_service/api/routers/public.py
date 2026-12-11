@@ -20,13 +20,16 @@ async def health(services: ServicesDep) -> HealthOut:
         async with services.container.uow() as uow:
             await uow.session.execute(text("SELECT 1"))
         db_ok = True
+    humo = "unknown"
     with contextlib.suppress(Exception):
         redis_ok = bool(await services.container.redis.ping())
+        humo = (await services.humo_board.read()).effective_state
     return HealthOut(
         status="ok" if db_ok and redis_ok else "degraded",
         database=db_ok,
         redis=redis_ok,
         version=__version__,
+        humo=humo,
     )
 
 

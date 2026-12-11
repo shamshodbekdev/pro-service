@@ -4,6 +4,7 @@ from collections.abc import Sequence
 from datetime import datetime
 
 from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from pro_service.db.models import BitrefillPurchase, Order, Payment, PaymentCard, Receipt
 from pro_service.db.repositories.base import Repository
@@ -18,6 +19,35 @@ from pro_service.domain.enums import (
 
 class OrderRepository(Repository[Order]):
     model = Order
+
+    async def open_auto_close_to(self, card_id: int, amount: int) -> Order | None:
+        """A payable automatic order on this card whose price is ``amount`` without the
+        unique tail, or whose exact amount is within 1 000 so'm (closest first)."""
+        stmt = (
+            select(Order)
+            .where(
+                Order.auto_card_id == card_id,
+                Order.status.in_(
+                    (OrderStatus.AWAITING_PAYMENT, OrderStatus.PENDING_REVIEW, OrderStatus.REJECTED)
+                ),
+                (Order.total_tiyin == amount) | (func.abs(Order.pay_tiyin - amount) <= 100_000),
+            )
+            .order_by(func.abs(Order.pay_tiyin - amount), Order.created_at.desc())
+            .limit(1)
+        )
+        return (await self.session.execute(stmt)).unique().scalar_one_or_none()
+
+    async def open_auto_amounts(self, card_id: int, *, exclude: int | None = None) -> set[int]:
+        """Amounts on this card that payable automatic orders already use."""
+        stmt = select(Order.pay_tiyin).where(
+            Order.auto_card_id == card_id,
+            Order.status.in_(
+                (OrderStatus.AWAITING_PAYMENT, OrderStatus.PENDING_REVIEW, OrderStatus.REJECTED)
+            ),
+        )
+        if exclude is not None:
+            stmt = stmt.where(Order.id != exclude)
+        return {int(v) for v in (await self.session.execute(stmt)).scalars().all() if v}
 
     async def get_for_user(self, order_id: int, user_id: int) -> Order | None:
         stmt = select(Order).where(Order.id == order_id, Order.user_id == user_id)
@@ -187,3 +217,18 @@ class PurchaseRepository(Repository[BitrefillPurchase]):
             .limit(limit)
         )
         return list((await self.session.execute(stmt)).scalars())
+
+
+async def open_counts_by_card(session: AsyncSession) -> dict[int, int]:
+    """Unpaid automatic orders per card (for the «least loaded» card strategy)."""
+    stmt = (
+        select(Order.auto_card_id, func.count())
+        .where(
+            Order.auto_card_id.is_not(None),
+            Order.status.in_(
+                (OrderStatus.AWAITING_PAYMENT, OrderStatus.PENDING_REVIEW, OrderStatus.REJECTED)
+            ),
+        )
+        .group_by(Order.auto_card_id)
+    )
+    return {int(cid): int(n) for cid, n in (await session.execute(stmt)).all() if cid is not None}

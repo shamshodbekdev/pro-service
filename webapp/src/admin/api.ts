@@ -110,6 +110,8 @@ export interface PaymentCard {
   is_primary: boolean;
   is_active: boolean;
   last_used_at: string | null;
+  label: string;
+  auto_enabled: boolean;
 }
 
 export interface CardInput {
@@ -119,6 +121,8 @@ export interface CardInput {
   bank: string;
   is_primary: boolean;
   is_active: boolean;
+  label?: string;
+  auto_enabled?: boolean;
 }
 
 export interface Balance {
@@ -152,6 +156,7 @@ export interface Counters {
   needs_attention: number;
   manual_delivery: number;
   open_tickets: number;
+  unprofitable?: number;
 }
 
 export interface AdminOrderDetail extends AdminOrder {
@@ -363,10 +368,104 @@ export interface RuntimeSettings {
   low_stock_alerts: boolean;
   maintenance_mode: boolean;
   receipt_reminder_minutes: number;
-  card_rotation: boolean;
+  card_strategy: "primary" | "round_robin" | "least_loaded";
   payment_instructions: I18n;
   bitrefill_low_balance: number;
-  usd_uzs_rate: number;
+  bitrefill_sync_minutes: number;
+  cost_tolerance_percent: number;
+  unavailable_hidden: boolean;
+  fx_mode: "auto" | "manual";
+  fx_manual_rates: Record<string, number>;
+  fx_buffer_percent: number;
+  fx_refresh_hours: number;
+  default_markup_percent: number;
+  price_rounding: number;
+  price_ending: number;
+  min_profit_uzs: number;
+  min_profit_percent: number;
+}
+
+export type PriceMode = "markup" | "manual";
+
+export interface Quote {
+  mode: PriceMode;
+  cost: string | null;
+  cost_currency: string | null;
+  rate: string | null;
+  cost_tiyin: number | null;
+  markup: number;
+  markup_source: "product" | "category" | "default";
+  price: number;
+  min_price: number | null;
+  profit: number | null;
+  profit_percent: number | null;
+  unprofitable: boolean;
+  problem: "no_cost" | "no_rate" | null;
+}
+
+export interface PricingRow {
+  id: number;
+  name: I18n;
+  service: string;
+  category_id: number;
+  category: I18n;
+  delivery_type: "stock" | "bitrefill" | "manual";
+  is_active: boolean;
+  product_markup: number | null;
+  old_price: number | null;
+  available: boolean;
+  provider_error: string | null;
+  synced_at: string | null;
+  price_updated_at: string | null;
+  unprofitable_since: string | null;
+  bitrefill_name: string | null;
+  quote: Quote;
+}
+
+export interface Rates {
+  source: "auto" | "manual";
+  buffer_percent: number;
+  rates: Record<string, string>;
+  manual_rates: Record<string, number>;
+  rate_date: string | null;
+  updated_at: string | null;
+  refresh_hours: number;
+}
+
+export interface Pricing {
+  rows: PricingRow[];
+  rates: Rates;
+  categories: { id: number; name: I18n; markup_percent: number | null }[];
+  default_markup: number;
+  last_sync: string | null;
+  sync_running: boolean;
+}
+
+export interface PriceInput {
+  mode?: PriceMode | null;
+  markup_percent?: number | null;
+  clear_markup?: boolean;
+  price?: number | null;
+  old_price?: number | null;
+  clear_old_price?: boolean;
+  cost?: string | null;
+  cost_currency?: "USD" | "UZS" | null;
+  clear_cost?: boolean;
+}
+
+export interface PriceHistory {
+  id: number;
+  reason: string;
+  admin_id: number | null;
+  cost: string | null;
+  cost_currency: string | null;
+  rate: string | null;
+  cost_tiyin: number | null;
+  old_price: number | null;
+  price: number;
+  mode: string;
+  markup_percent: number | null;
+  created_at: string;
 }
 
 export interface AdminEntry {
@@ -500,6 +599,25 @@ export const adminApi = {
   bitrefillProduct: (id: string) =>
     request<BitrefillProduct>("GET", `${A}/bitrefill/products/${encodeURIComponent(id)}`),
 
+  pricing: () => request<Pricing>("GET", `${A}/pricing`),
+  previewPrice: (id: number, body: PriceInput) =>
+    request<Quote>("POST", `${A}/pricing/${id}/preview`, { body }),
+  savePrice: (id: number, body: PriceInput) =>
+    request<Quote>("PUT", `${A}/pricing/${id}`, { body }),
+  bulkPrice: (
+    body: PriceInput & {
+      scope: "selected" | "category" | "all";
+      product_ids?: number[];
+      category_id?: number | null;
+    },
+  ) => request<{ applied: number; blocked: number[] }>("POST", `${A}/pricing/bulk`, { body }),
+  categoryMarkup: (id: number, markup_percent: number | null) =>
+    request<{ applied: number; blocked: number[] }>("PUT", `${A}/pricing/categories/${id}`, {
+      body: { markup_percent },
+    }),
+  priceHistory: (id: number) => request<PriceHistory[]>("GET", `${A}/pricing/${id}/history`),
+  refreshRates: () => request<Rates>("POST", `${A}/pricing/rates/refresh`),
+  syncNow: () => request<{ started: boolean; running: boolean }>("POST", `${A}/pricing/sync`),
   settings: () => request<RuntimeSettings>("GET", `${A}/settings`),
   updateSettings: (body: Partial<RuntimeSettings>) =>
     request<RuntimeSettings>("PATCH", `${A}/settings`, { body }),
@@ -527,6 +645,8 @@ export const adminKeys = {
   ticket: (id: number) => ["admin", "ticket", id] as const,
   broadcasts: ["admin", "broadcasts"] as const,
   settings: ["admin", "settings"] as const,
+  pricing: ["admin", "pricing"] as const,
+  priceHistory: (id: number) => ["admin", "price-history", id] as const,
   counters: ["admin", "counters"] as const,
   payments: (q: object) => ["admin", "payments", q] as const,
   cards: ["admin", "cards"] as const,

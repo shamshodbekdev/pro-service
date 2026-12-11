@@ -207,7 +207,7 @@ async def test_card_rotation_and_primary(world: World) -> None:
     assert first.card_snapshot and second.card_snapshot
     assert first.card_snapshot["number"] == second.card_snapshot["number"] == CARD_NUMBER
 
-    await world.runtime.update({"card_rotation": True}, admin_id=ADMIN)
+    await world.runtime.update({"card_strategy": "round_robin"}, admin_id=ADMIN)
     numbers = set()
     for _ in range(2):
         world.clock.advance(seconds=1)

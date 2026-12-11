@@ -239,7 +239,9 @@
     "bitrefill_unauthorized": "Bitrefill kaliti noto'g'ri.",
     "bitrefill_forbidden": "Bitrefill ruxsat bermadi.",
     "bitrefill_rate_limited": "Bitrefill so'rovlar limiti — birozdan so'ng.",
-    "bitrefill_no_api_key": "Bitrefill kaliti kiritilmagan."
+    "bitrefill_no_api_key": "Bitrefill kaliti kiritilmagan.",
+    "pricing_no_cost": "Tannarx noma'lum",
+    "pricing_no_rate": "Bu valyuta uchun kurs yo'q"
   },
   "theme": {
     "system": "Tizim",
@@ -280,7 +282,8 @@
       "admins": "Adminlar",
       "audit": "Audit jurnali",
       "shop": "Do'konga qaytish",
-      "payments": "To'lovlar"
+      "payments": "To'lovlar",
+      "pricing": "Narxlar"
     },
     "roles": {
       "super_admin": "Bosh admin",
@@ -607,7 +610,8 @@
       "active": "Faol",
       "disabled": "O'chirilgan",
       "none": "Faol karta yo'q — mijozlar buyurtma bera olmaydi!",
-      "delete_confirm": "{{card}} kartasini o'chirasizmi?"
+      "delete_confirm": "{{card}} kartasini o'chirasizmi?",
+      "label": "Nomi (ixtiyoriy)"
     },
     "pay_settings": {
       "title": "To'lov sozlamalari",
@@ -615,13 +619,14 @@
       "order_expiry_hint": "Shu vaqt ichida chek yuborilmasa, buyurtma bekor bo'ladi (kamida 5).",
       "receipt_reminder_minutes": "Chek eslatmasi (daqiqa)",
       "receipt_reminder_hint": "Chek shuncha vaqt kutsa, adminlarga eslatma yuboriladi.",
-      "card_rotation": "Kartalarni navbatma-navbat berish",
-      "card_rotation_hint": "O'chiq bo'lsa, doim asosiy karta ko'rsatiladi.",
       "instructions": "To'lov ko'rsatmasi",
       "bitrefill_low_balance": "Bitrefill: kam balans chegarasi (USD)",
       "bitrefill_low_balance_hint": "Balans shundan kam bo'lsa, super adminlarga ogohlantirish.",
-      "usd_uzs_rate": "USD kursi (so'm)",
-      "usd_uzs_hint": "Faqat marjani hisoblash uchun. 0 — ko'rsatilmaydi."
+      "card_strategy": "Kartani tanlash",
+      "card_strategy_hint": "Mijozga qaysi karta ko'rsatiladi.",
+      "strategy_primary": "Doim asosiy karta",
+      "strategy_round_robin": "Navbatma-navbat",
+      "strategy_least_loaded": "Eng kam band"
     },
     "bitrefill": {
       "key": "API kalit",
@@ -648,7 +653,66 @@
       "cost": "Tannarx",
       "our_price": "Bizning narx",
       "margin": "Marja",
-      "set_rate": "Kursni kiriting"
+      "set_rate": "Kursni «Narxlar» bo‘limida kiriting"
+    },
+    "pricing": {
+      "products": "Mahsulotlar",
+      "last_sync": "Oxirgi sinxronlash: {{date}}",
+      "sync_now": "Hozir sinxronlash",
+      "sync_started": "Sinxronlash boshlandi",
+      "f_all": "Hammasi",
+      "f_own": "O'z tannarxi",
+      "f_unprofitable": "Zararli",
+      "f_unavailable": "Mavjud emas",
+      "sort_name": "Nomi bo'yicha",
+      "sort_price": "Narx bo'yicha",
+      "sort_profit": "Foyda bo'yicha",
+      "sort_updated": "Yangilangan",
+      "markup_selected": "Tanlanganlarga ({{count}})",
+      "markup_all": "Hammasiga",
+      "bulk_done": "Qo'llandi: {{applied}}, bloklandi: {{blocked}}",
+      "own": "O'z",
+      "no_cost": "tannarx yo'q",
+      "mode_manual": "Qo'lda narx",
+      "mode_markup": "Ustama %",
+      "src_product": "mahsulot",
+      "src_category": "kategoriya",
+      "src_default": "umumiy",
+      "unprofitable": "Zararli",
+      "unavailable": "Vaqtincha mavjud emas",
+      "history": "Narx tarixi",
+      "cost": "Tannarx",
+      "price": "Narx",
+      "markup": "Ustama, %",
+      "markup_hint": "Bo'sh qoldirilsa — kategoriya yoki umumiy ustama.",
+      "old_price": "Eski narx (chizilgan)",
+      "profit": "Foyda",
+      "min_price": "Eng kam ruxsat etilgan narx: {{price}}",
+      "no_history": "Hali o'zgarish yo'q",
+      "reason_admin": "admin",
+      "reason_rate": "kurs",
+      "reason_sync": "Bitrefill",
+      "reason_bulk": "ommaviy",
+      "reason_category": "kategoriya",
+      "reason_settings": "sozlamalar",
+      "rate_title": "Valyuta kursi va qoidalar",
+      "source_auto": "Markaziy bank (avto)",
+      "source_manual": "Qo'lda",
+      "refresh_now": "Hozir yangilash",
+      "fx_manual": "Kursni qo'lda kiritish",
+      "manual_rate": "1 USD = so'm",
+      "buffer": "Kurs zaxirasi, %",
+      "buffer_hint": "Kurs tebranishidan himoya.",
+      "default_markup": "Umumiy ustama, %",
+      "rounding": "Yaxlitlash (so'm)",
+      "ending": "Chiroyli tugash",
+      "ending_hint": "Masalan 900 → …900. 0 — o'chiq.",
+      "min_profit_uzs": "Minimal foyda, so'm",
+      "min_profit_percent": "Minimal foyda, %",
+      "sync_minutes": "Bitrefill sinxronlash oralig'i, daqiqa",
+      "tolerance": "Narx oshishi chegarasi, %",
+      "tolerance_hint": "Xariddan oldin narx shundan ko'p oshsa — admin qaror qiladi.",
+      "hide_unavailable": "Mavjud bo'lmaganlarni yashirish"
     }
   }
 }

@@ -206,6 +206,10 @@ class OrderOut(Model):
     card: CardOut | None = None
     reject_reason: str | None = None
     receipt: ReceiptBrief | None = None
+    # ADR-0018: exact amount to transfer; "auto" orders are confirmed by the HUMO listener.
+    amount_due: int = 0
+    pay_flow: str = "receipt"
+    receipts_allowed: bool = True
 
 
 def payment_out(p: Payment) -> PaymentOut:
@@ -250,6 +254,7 @@ def order_out(
     can_review: bool = False,
     payment: Payment | None = None,
     receipt: Receipt | None = None,
+    receipts_allowed: bool = True,
 ) -> OrderOut:
     return OrderOut(
         id=o.id,
@@ -274,6 +279,9 @@ def order_out(
         card=card_out(o.card_snapshot) if o.status.accepts_receipt else None,
         reject_reason=o.reject_reason,
         receipt=receipt_brief(receipt),
+        amount_due=o.amount_due,
+        pay_flow=o.pay_flow.value,
+        receipts_allowed=receipts_allowed,
     )
 
 
@@ -511,3 +519,4 @@ class HealthOut(Model):
     database: bool
     redis: bool
     version: str
+    humo: str = "unknown"  # HUMO listener: connected | down | not_configured | ...

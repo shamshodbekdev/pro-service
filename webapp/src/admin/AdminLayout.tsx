@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   Banknote,
   Boxes,
+  Calculator,
   ChartNoAxesColumn,
   History,
   Image,
@@ -72,6 +73,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
     group: "store",
     items: [
       { to: "/admin/products", key: "products", icon: Boxes, min: "support" },
+      { to: "/admin/pricing", key: "pricing", icon: Calculator, min: "admin" },
       { to: "/admin/users", key: "users", icon: Users, min: "support" },
       { to: "/admin/promos", key: "promos", icon: TicketPercent, min: "admin" },
       { to: "/admin/banners", key: "banners", icon: Image, min: "admin" },

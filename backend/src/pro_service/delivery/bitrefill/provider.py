@@ -9,6 +9,11 @@ Exactly one purchase per order:
 3. The invoice is polled (``GET /invoices/{id}``) until it is final; then every order of
    the invoice is read (``GET /orders/{id}``) for its ``redemption_info``.
 
+Before a **new** purchase the live product is read again: if Bitrefill no longer sells
+it, if its price rose more than the configured tolerance since the order was created, or
+if the balance does not cover it, nothing is bought and the order needs attention (an
+admin can still force the purchase).
+
 A retry first looks at what already exists: with an invoice id it only polls; it buys
 again only when the previous attempt certainly bought nothing (``failed``) or an admin
 confirmed that after checking the Bitrefill dashboard (``force``).
@@ -20,6 +25,7 @@ import json
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from decimal import Decimal
 from typing import Any
 
 from pro_service.bitrefill.client import (
@@ -39,6 +45,9 @@ from pro_service.db.models import BitrefillPurchase, Order
 from pro_service.db.uow import UnitOfWork, UowFactory
 from pro_service.delivery.base import Delivery
 from pro_service.domain.enums import DeliveryType, PurchaseStatus
+from pro_service.services.pricing import dec
+from pro_service.services.provider_sync import GONE_CODES, link_state
+from pro_service.services.settings import SettingsService
 
 log = get_logger(__name__)
 
@@ -100,11 +109,13 @@ class BitrefillDeliveryProvider:
         keys: BitrefillKeys,
         box: SecretBox,
         *,
+        runtime: SettingsService | None = None,
         clock: Callable[[], datetime] = utcnow,
     ) -> None:
         self._uow = uow
         self._keys = keys
         self._box = box
+        self._runtime = runtime
         self._clock = clock
 
     async def deliver(self, uow: UnitOfWork, order: Order) -> Delivery | None:
@@ -125,8 +136,67 @@ class BitrefillDeliveryProvider:
 
     # ------------------------------------------------------------------ purchase
 
+    async def precheck(self, order_id: int) -> PurchaseResult | None:
+        """A reason not to buy now (``failed``, nothing bought), or ``None`` to go ahead."""
+        async with self._uow() as uow:
+            order = await uow.orders.get(order_id)
+            if order is None:
+                return None
+            purchase = await uow.purchases.for_order(order_id)
+            if purchase is not None and (
+                purchase.invoice_id
+                or purchase.status in (PurchaseStatus.CREATING, PurchaseStatus.UNCERTAIN)
+            ):
+                return None  # an earlier attempt exists: purchase() decides what is safe
+            product = await uow.products.get(order.product_id)
+        if product is None or not product.bitrefill_product_id:
+            return None
+        client = await self._client()
+        if client is None:
+            return None
+        tolerance = 5.0
+        if self._runtime is not None:
+            tolerance = (await self._runtime.get()).cost_tolerance_percent
+        try:
+            async with client:
+                info = await client.product(product.bitrefill_product_id)
+                state = link_state(product, info)
+                if not state.available:
+                    return PurchaseResult("failed", "unavailable_product", state.error)
+                ordered = dec(order.cost_amount)
+                if (
+                    ordered is not None
+                    and state.cost is not None
+                    and state.cost > ordered * (1 + Decimal(str(tolerance)) / 100)
+                ):
+                    currency = order.cost_currency or ""
+                    return PurchaseResult(
+                        "failed", "cost_increased", f"{ordered} → {state.cost} {currency}".strip()
+                    )
+                need = state.cost if state.cost is not None else ordered
+                balance = await client.balance()
+                if need is not None and balance.amount < need:
+                    return PurchaseResult(
+                        "failed", "balance_too_low", f"{balance.amount} {balance.currency}"
+                    )
+        except BitrefillError as exc:
+            if exc.code in GONE_CODES:
+                return PurchaseResult("failed", "unavailable_product", exc.message)
+            log.warning("bitrefill.precheck_failed", order_id=order_id, code=exc.code)
+            return None  # cannot check right now; the purchase handles errors itself
+        return None
+
     async def purchase(self, order_id: int, *, force: bool = False) -> PurchaseResult:
-        """Buy the order's product once. Safe to call again: it checks state first."""
+        """Buy the order's product once. Safe to call again: it checks state first.
+
+        ``force`` (an admin's explicit decision) skips the price/balance check and allows
+        buying again after an uncertain attempt.
+        """
+        if not force:
+            blocked = await self.precheck(order_id)
+            if blocked is not None:
+                log.info("bitrefill.purchase_blocked", order_id=order_id, reason=blocked.reason)
+                return blocked
         now = self._clock()
         async with self._uow() as uow:
             order = await uow.orders.lock(order_id)

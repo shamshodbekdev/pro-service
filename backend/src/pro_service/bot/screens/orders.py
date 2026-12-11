@@ -10,7 +10,7 @@ from pro_service.bot.callbacks import Hist, Menu, Ord, Prod, Rev
 from pro_service.bot.ui import UI, Rows, kb
 from pro_service.db.models import Order, PromoCode, Subscription
 from pro_service.delivery.base import Delivery
-from pro_service.domain.enums import OrderStatus
+from pro_service.domain.enums import OrderStatus, PayFlow
 from pro_service.services.cards import format_number
 
 CARD_TYPES = {
@@ -66,9 +66,14 @@ def card_lines(ui: UI, order: Order) -> list[str]:
 
 
 def pending_order(
-    ui: UI, order: Order, promo: PromoCode | None = None
+    ui: UI, order: Order, promo: PromoCode | None = None, *, receipts: bool = True
 ) -> tuple[str, InlineKeyboardMarkup]:
-    """Awaiting payment (or a rejected receipt): amount, card, instructions, deadline."""
+    """Awaiting payment (or a rejected receipt): amount, card, instructions, deadline.
+
+    Automatic orders (ADR-0018) show the exact amount to copy and a clear warning: only
+    that amount is recognised. ``receipts`` adds the «send receipt» button.
+    """
+    auto = order.pay_flow is PayFlow.AUTO
     lines = order_lines(ui, order, promo)
     if order.status is OrderStatus.REJECTED:
         lines += [
@@ -79,31 +84,47 @@ def pending_order(
                 reason=escape(order.reject_reason or "—"),
             ),
         ]
+    if auto:
+        lines += [
+            "",
+            ui.t("pay.exact_amount", amount=ui.money(order.amount_due)),
+            f"<code>{order.amount_due // 100}</code>",
+            "",
+            *card_lines(ui, order),
+            "",
+            ui.t("pay.exact_warning", icon=ui.e("status.warn")),
+            ui.t("pay.auto_hint"),
+        ]
+    else:
+        lines += [
+            "",
+            ui.t("pay.amount", amount=ui.money(order.amount_due)),
+            "",
+            *card_lines(ui, order),
+            "",
+            escape(ui.runtime.text("payment_instructions", ui.lang)),
+        ]
     lines += [
         "",
-        ui.t("pay.amount", amount=ui.money(order.total_tiyin)),
-        "",
-        *card_lines(ui, order),
-        "",
-        escape(ui.runtime.text("payment_instructions", ui.lang)),
-        "",
         ui.t(
-            "pay.deadline",
+            "pay.deadline_auto" if auto and not receipts else "pay.deadline",
             icon=ui.e("pay.timer"),
             minutes=ui.runtime.order_expiry_minutes,
             until=ui.time(order.expires_at),
         ),
     ]
-    rows: Rows = [
-        [
-            ui.btn(
-                ui.t("pay.send_receipt_btn"),
-                Ord(id=order.id, a="rc"),
-                icon="menu.history",
-                style="success",
-            )
-        ]
-    ]
+    rows: Rows = []
+    if receipts:
+        rows.append(
+            [
+                ui.btn(
+                    ui.t("pay.send_receipt_btn"),
+                    Ord(id=order.id, a="rc"),
+                    icon="menu.history",
+                    style="primary" if auto else "success",
+                )
+            ]
+        )
     if order.status is OrderStatus.AWAITING_PAYMENT:
         if order.discount_tiyin:
             rows.append(
@@ -132,7 +153,7 @@ def receipt_prompt(ui: UI, order: Order) -> tuple[str, InlineKeyboardMarkup]:
         "pay.receipt_prompt",
         icon=ui.e("menu.history"),
         order_id=order.public_id,
-        amount=ui.money(order.total_tiyin),
+        amount=ui.money(order.amount_due),
     )
     markup = kb(
         [[ui.btn(ui.t("common.cancel"), Ord(id=order.id), icon="status.fail", style="danger")]]
@@ -180,7 +201,7 @@ def paid_banner(ui: UI, order: Order, *, preparing: bool) -> tuple[str, InlineKe
         "pay.success",
         icon=ui.e("status.ok"),
         order_id=order.public_id,
-        total=ui.money(order.total_tiyin),
+        total=ui.money(order.amount_due),
     )
     if preparing:
         text += "\n\n" + ui.t("pay.preparing", icon=ui.e("status.wait"))

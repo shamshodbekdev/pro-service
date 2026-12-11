@@ -79,7 +79,8 @@
     "autorenew_off": "Auto-renew: off",
     "autorenew_info": "🔁 With auto-renew on we'll remind you before the subscription ends and send a one-tap renewal button.",
     "reviews_btn": "Reviews ({n})",
-    "reviews_btn_empty": "Reviews"
+    "reviews_btn_empty": "Reviews",
+    "unavailable": "{icon} Temporarily unavailable"
   },
   "order": {
     "title": "🧾 <b>Order {order_id}</b>",
@@ -133,8 +134,12 @@
     "receipt_expected": "Please send the receipt as a photo or a PDF file.",
     "receipt_received": "{icon} <b>Receipt received, an admin is checking it.</b>\nOrder: <b>{order_id}</b>\nWe'll let you know as soon as it's confirmed.",
     "rejected_notice": "{icon} <b>Order {order_id}: receipt rejected.</b>\nReason: {reason}\n\nSend the correct receipt by {until} or cancel the order.",
-    "success": "{icon} <b>Payment confirmed!</b>\nOrder {order_id} — {total}",
-    "preparing": "{icon} Your order is being prepared and will be delivered shortly."
+    "success": "<b>Payment received ✅</b>\nOrder {order_id} — {total}",
+    "preparing": "{icon} Your order is being prepared and will be delivered shortly.",
+    "exact_amount": "💵 Transfer exactly this amount: <b>{amount}</b>",
+    "exact_warning": "{icon} <b>Send EXACTLY this amount</b> — to the last so'm. Any other amount is not recognised automatically.",
+    "auto_hint": "The payment is detected automatically within seconds — no receipt needed.",
+    "deadline_auto": "{icon} You have <b>{minutes} minutes</b> to pay (until {until})."
   },
   "delivery": {
     "title": "{icon} <b>Order {order_id} delivered!</b>\n<b>{name}</b>",

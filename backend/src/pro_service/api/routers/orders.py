@@ -38,6 +38,7 @@ async def _present(services: Services, order: Order, user_id: int, lang: str) ->
         can_review=can_review,
         payment=payment,
         receipt=receipt,
+        receipts_allowed=await services.checkout.receipts_allowed(order),
     )
 
 

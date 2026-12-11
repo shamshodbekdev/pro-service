@@ -12,6 +12,7 @@ from pro_service.core.exceptions import NotFoundError
 from pro_service.db.models import Category, Product
 from pro_service.db.uow import UnitOfWork, UowFactory
 from pro_service.domain.enums import DeliveryType
+from pro_service.services.settings import SettingsService
 
 
 class ProductSort(StrEnum):
@@ -41,8 +42,13 @@ class ProductView:
         return self.product.delivery_type is not DeliveryType.STOCK
 
     @property
+    def unavailable(self) -> bool:
+        """The provider does not sell it right now (temporarily off sale)."""
+        return not self.product.provider_available
+
+    @property
     def in_stock(self) -> bool:
-        return self.on_demand or self.stock > 0
+        return not self.unavailable and (self.on_demand or self.stock > 0)
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,7 +72,8 @@ class Page[T]:
 
 
 class CatalogService:
-    def __init__(self, uow: UowFactory) -> None:
+    def __init__(self, uow: UowFactory, runtime: SettingsService | None = None) -> None:
+        self._runtime = runtime
         self._uow = uow
 
     async def categories(self) -> list[CategoryView]:
@@ -99,6 +106,8 @@ class CatalogService:
             .join(Category, Category.id == Product.category_id)
             .where(Product.is_active.is_(True), Category.is_active.is_(True))
         )
+        if self._runtime is not None and (await self._runtime.get()).unavailable_hidden:
+            stmt = stmt.where(Product.provider_available.is_(True))
         if category_id is not None:
             stmt = stmt.where(Product.category_id == category_id)
         if popular_only:

@@ -74,26 +74,18 @@ export function PaymentFields({
           />
         </Field>
         <Field
-          label={t("admin.pay_settings.usd_uzs_rate")}
-          hint={t("admin.pay_settings.usd_uzs_hint")}
+          label={t("admin.pay_settings.card_strategy")}
+          hint={t("admin.pay_settings.card_strategy_hint")}
         >
-          <TextInput
-            inputMode="numeric"
-            value={String(draft.usd_uzs_rate)}
-            onChange={(e) => set({ usd_uzs_rate: int(e.target.value) })}
+          <Select
+            value={draft.card_strategy}
+            onChange={(v) => set({ card_strategy: v as RuntimeSettings["card_strategy"] })}
+            options={(["primary", "round_robin", "least_loaded"] as const).map((v) => ({
+              value: v,
+              label: t(`admin.pay_settings.strategy_${v}`),
+            }))}
           />
         </Field>
-        <div className="flex items-center justify-between gap-3 sm:col-span-2">
-          <div className="min-w-0">
-            <p className="text-sm font-medium">{t("admin.pay_settings.card_rotation")}</p>
-            <p className="text-xs text-muted">{t("admin.pay_settings.card_rotation_hint")}</p>
-          </div>
-          <Toggle
-            checked={draft.card_rotation}
-            onChange={(card_rotation) => set({ card_rotation })}
-            label={t("admin.pay_settings.card_rotation")}
-          />
-        </div>
       </Card>
       <Card>
         <I18nFields
@@ -154,6 +146,8 @@ export function CardsSection() {
             bank: card.bank,
             is_primary: card.is_primary,
             is_active: card.is_active,
+            label: card.label,
+            auto_enabled: card.auto_enabled,
             ...patch,
           },
           card.id,
@@ -174,6 +168,8 @@ export function CardsSection() {
           bank: card.bank,
           is_primary: card.is_primary,
           is_active: card.is_active,
+          label: card.label,
+          auto_enabled: card.auto_enabled,
         },
       }),
     onError,
@@ -215,6 +211,7 @@ export function CardsSection() {
                   <div className="mt-1 flex gap-1.5">
                     {card.is_primary && <Badge tone="accent">{t("admin.cards.primary")}</Badge>}
                     {!card.is_active && <Badge tone="neutral">{t("admin.cards.disabled")}</Badge>}
+                    {card.label && <Badge tone="neutral">{card.label}</Badge>}
                   </div>
                 </div>
                 <Toggle
@@ -259,6 +256,13 @@ export function CardsSection() {
                 maxLength={23}
                 onChange={(e) => setData({ number: e.target.value.replace(/\D/g, "") })}
                 className="font-mono tracking-wider"
+              />
+            </Field>
+            <Field label={t("admin.cards.label")}>
+              <TextInput
+                value={editing.data.label ?? ""}
+                maxLength={64}
+                onChange={(e) => setData({ label: e.target.value })}
               />
             </Field>
             <Field label={t("admin.cards.holder")}>

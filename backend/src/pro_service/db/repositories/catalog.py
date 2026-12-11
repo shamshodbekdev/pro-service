@@ -6,7 +6,7 @@ from sqlalchemy import func, select
 
 from pro_service.db.models import Category, Product, StockItem
 from pro_service.db.repositories.base import Repository
-from pro_service.domain.enums import StockStatus
+from pro_service.domain.enums import DeliveryType, StockStatus
 
 
 class CategoryRepository(Repository[Category]):
@@ -47,3 +47,21 @@ class ProductRepository(Repository[Product]):
         if product_ids is not None:
             stmt = stmt.where(StockItem.product_id.in_(product_ids))
         return {pid: int(n) for pid, n in (await self.session.execute(stmt)).all()}
+
+    async def all_for_pricing(self, *, for_update: bool = False) -> Sequence[Product]:
+        """Every product (active or not) in catalog order, with its category."""
+        stmt = select(Product).order_by(Product.category_id, Product.position, Product.id)
+        if for_update:
+            stmt = stmt.with_for_update(of=Product)
+        return (await self.session.execute(stmt)).unique().scalars().all()
+
+    async def bitrefill_linked(self) -> Sequence[Product]:
+        stmt = (
+            select(Product)
+            .where(
+                Product.delivery_type == DeliveryType.BITREFILL,
+                Product.bitrefill_product_id.is_not(None),
+            )
+            .order_by(Product.id)
+        )
+        return (await self.session.execute(stmt)).unique().scalars().all()

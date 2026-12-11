@@ -4,10 +4,14 @@ Every state change happens inside one database transaction with row locks:
 
 * creating an order freezes the card to pay to and, for stock products, reserves a stock
   item (``FOR UPDATE SKIP LOCKED``), so an order that can be paid can be delivered;
+* an **automatic** order (ADR-0018) gets a unique amount on a HUMO card: the total plus a
+  random offset, unique per card among orders that can still be paid (partial unique
+  index ``uq_orders_auto_amount``); the HUMO listener confirms it with
+  :meth:`CheckoutService.confirm_transfer`;
 * the customer's receipt moves the order to ``pending_review``;
-* :meth:`CheckoutService.approve` is the **single entry point** for paid orders. It locks
-  the order row, so when two admins press «Approve» at once exactly one wins and the
-  other gets ``handled=False`` with the id of the admin who acted.
+* :meth:`CheckoutService.approve` confirms a receipt. It locks the order row, so when two
+  admins press «Approve» at once exactly one wins and the other gets ``handled=False``
+  with the id of the admin who acted.
 
 Side effects that talk to the outside world (Telegram messages, the Bitrefill purchase)
 run *after* the commit through ``post_payment_hooks``.
@@ -15,9 +19,13 @@ run *after* the commit through ``post_payment_hooks``.
 
 from __future__ import annotations
 
+import random
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+from typing import Any
+
+from sqlalchemy.exc import IntegrityError
 
 from pro_service.core.exceptions import (
     ConflictError,
@@ -30,7 +38,8 @@ from pro_service.core.exceptions import (
 from pro_service.core.logging import get_logger
 from pro_service.core.security import SecretBox
 from pro_service.db.base import utcnow
-from pro_service.db.models import Order, Payment, Product, Receipt, Subscription
+from pro_service.db.models import Order, Payment, PaymentCard, Product, Receipt, Subscription
+from pro_service.db.repositories.orders import open_counts_by_card
 from pro_service.db.uow import UnitOfWork, UowFactory
 from pro_service.delivery.base import Delivery, DeliveryProvider
 from pro_service.domain.enums import (
@@ -38,6 +47,7 @@ from pro_service.domain.enums import (
     PAID_STATUSES,
     DeliveryType,
     OrderStatus,
+    PayFlow,
     PaymentMethod,
     PaymentStatus,
     ReceiptStatus,
@@ -54,7 +64,15 @@ from pro_service.services.settings import RuntimeSettings, SettingsService
 log = get_logger(__name__)
 
 Clock = Callable[[], datetime]
+ListenerCheck = Callable[[], Awaitable[bool]]
 MANUAL_PROVIDER = "manual"
+HUMO_PROVIDER = "humo"
+AMOUNT_ATTEMPTS = 5
+REVIVABLE = (OrderStatus.EXPIRED, OrderStatus.CANCELLED)
+
+
+async def _no_listener() -> bool:
+    return False
 
 
 @dataclass(slots=True)
@@ -161,6 +179,29 @@ class CheckoutService:
     box: SecretBox
     clock: Clock = utcnow
     post_payment_hooks: list[PostPaymentHook] = field(default_factory=list)
+    listener_up: ListenerCheck = _no_listener
+    rng: random.Random = field(default_factory=random.SystemRandom)
+
+    # ------------------------------------------------------------------ payment routing
+
+    async def flow_for_new_order(self, settings: RuntimeSettings) -> PayFlow:
+        """Automatic when the HUMO listener runs; receipts as the fallback (ADR-0018)."""
+        if settings.payment_mode == "manual":
+            return PayFlow.RECEIPT
+        if await self.listener_up():
+            return PayFlow.AUTO
+        if settings.listener_down_fallback:
+            return PayFlow.RECEIPT
+        raise ConflictError("payments_unavailable")
+
+    async def receipts_allowed(self, order: Order) -> bool:
+        """May the customer send a receipt for this order?"""
+        if order.pay_flow is PayFlow.RECEIPT:
+            return True
+        settings = await self.runtime.get()
+        if settings.payment_mode != "auto":
+            return True
+        return settings.listener_down_fallback and not await self.listener_up()
 
     # ------------------------------------------------------------------ orders
 
@@ -184,6 +225,8 @@ class CheckoutService:
             product = await uow.products.get(product_id)
             if product is None or not product.is_active:
                 raise NotFoundError("product_inactive")
+            if not product.provider_available:
+                raise ConflictError("product_unavailable")
             if renewal_of is not None:
                 sub = await uow.subscriptions.get_for_user(renewal_of, user_id)
                 if sub is None or sub.product_id != product_id:
@@ -195,7 +238,8 @@ class CheckoutService:
             for previous in await uow.orders.open_for_user_product(user_id, product_id):
                 await self._close(uow, previous, OrderStatus.CANCELLED, now)
 
-            card = await self._pick_card(uow, settings, now)
+            flow = await self.flow_for_new_order(settings)
+            card, flow = await self._pick_card(uow, settings, now, flow)
 
             price = Money(product.price_tiyin)
             discount = Money.zero()
@@ -217,10 +261,18 @@ class CheckoutService:
                 auto_renew=auto_renew and product.auto_renew_available,
                 expires_at=now + timedelta(minutes=settings.order_expiry_minutes),
                 product_name=dict(product.name),
-                card_snapshot=card,
+                card_snapshot=card.snapshot(),
+                pay_flow=flow,
+                pay_tiyin=(price - discount).tiyin,
+                auto_card_id=None,
             )
+            if product.delivery_type is DeliveryType.BITREFILL:
+                order.cost_amount = product.bitrefill_cost
+                order.cost_currency = product.bitrefill_currency
             uow.orders.add(order)
             await uow.flush()
+            if flow is PayFlow.AUTO:
+                await self._assign_amount(uow, order, card.id, settings)
             if product.delivery_type is DeliveryType.STOCK and (
                 await uow.stock.reserve(product.id, order.id) is None
             ):
@@ -228,23 +280,81 @@ class CheckoutService:
             await uow.commit()
             order.product = product
             order.user = user
-            log.info("order.created", order_id=order.id, user_id=user_id, product_id=product_id)
+            log.info(
+                "order.created",
+                order_id=order.id,
+                user_id=user_id,
+                product_id=product_id,
+                flow=flow.value,
+            )
             return order
 
-    @staticmethod
     async def _pick_card(
-        uow: UnitOfWork, settings: RuntimeSettings, now: datetime
-    ) -> dict[str, object]:
+        self, uow: UnitOfWork, settings: RuntimeSettings, now: datetime, flow: PayFlow
+    ) -> tuple[PaymentCard, PayFlow]:
         cards = list(await uow.cards.lock_active())
         if not cards:
             raise ConflictError("payments_unavailable")
-        if settings.card_rotation and len(cards) > 1:
+        if flow is PayFlow.AUTO:
+            auto = [c for c in cards if c.auto_enabled]
+            if auto:
+                cards = auto
+            elif settings.listener_down_fallback:
+                flow = PayFlow.RECEIPT  # no card is watched: receipts it is
+            else:
+                raise ConflictError("payments_unavailable")
+        primary = next((c for c in cards if c.is_primary), cards[0])
+        if settings.card_strategy == "round_robin" and len(cards) > 1:
             epoch = datetime.min.replace(tzinfo=now.tzinfo)
             card = min(cards, key=lambda c: (c.last_used_at or epoch, c.id))
+        elif settings.card_strategy == "least_loaded" and len(cards) > 1:
+            load = await open_counts_by_card(uow.session)
+            card = min(cards, key=lambda c: (load.get(c.id, 0), not c.is_primary, c.id))
         else:
-            card = next((c for c in cards if c.is_primary), cards[0])
+            card = primary
         card.last_used_at = now
-        return card.snapshot()
+        return card, flow
+
+    async def _assign_amount(
+        self,
+        uow: UnitOfWork,
+        order: Order,
+        card_id: int,
+        settings: RuntimeSettings,
+        *,
+        keep_offset: int | None = None,
+    ) -> None:
+        """Give the order an amount no other payable order on this card has.
+
+        The candidates exclude amounts already taken; the partial unique index is the
+        final guard against a race, and a conflict simply tries another offset.
+        """
+        low, high = settings.amount_offset_min, settings.amount_offset_max
+        # Plain values: a rolled-back savepoint expires the ORM object.
+        order_id, base = order.id, order.total_tiyin
+        for attempt in range(AMOUNT_ATTEMPTS):
+            taken = await uow.orders.open_auto_amounts(card_id, exclude=order_id)
+            if keep_offset is not None and attempt == 0:
+                offsets = [keep_offset]
+            else:
+                offsets = [o for o in range(low, high + 1) if base + o * 100 not in taken]
+            if not offsets:
+                raise ConflictError("payments_busy")
+            offset = offsets[0] if len(offsets) == 1 else self.rng.choice(offsets)
+            amount = base + offset * 100
+            if amount in taken:
+                continue
+            try:
+                async with uow.session.begin_nested():
+                    order.auto_card_id = card_id
+                    order.pay_tiyin = amount
+                    await uow.flush()
+            except IntegrityError:
+                log.info("order.amount_conflict", order_id=order_id, attempt=attempt)
+                await uow.session.refresh(order)
+                continue
+            return
+        raise ConflictError("payments_busy")
 
     async def apply_promo(self, order_id: int, user_id: int, code: str | None) -> Order:
         """Apply (or with ``code=None`` remove) a promo code before the receipt is sent."""
@@ -262,7 +372,15 @@ class CheckoutService:
             else:
                 order.promo_code_id = None
                 order.discount_tiyin = 0
+            offset = order.amount_due - order.total_tiyin
             order.total_tiyin = (price - Money(order.discount_tiyin)).tiyin
+            if order.auto_card_id is not None and order.pay_flow is PayFlow.AUTO:
+                settings = await self.runtime.get()
+                await self._assign_amount(
+                    uow, order, order.auto_card_id, settings, keep_offset=offset // 100
+                )
+            else:
+                order.pay_tiyin = order.total_tiyin
             await uow.commit()
             return order
 
@@ -308,6 +426,8 @@ class CheckoutService:
             raise ValidationError("receipt_invalid")
         async with self.uow() as uow:
             order = await self._open_locked(uow, order_id, user_id)
+            if not await self.receipts_allowed(order):
+                raise ConflictError("receipt_not_needed")
             receipt = Receipt(
                 order_id=order.id,
                 user_id=user_id,
@@ -442,6 +562,46 @@ class CheckoutService:
                 receipt.reminded_at = now
             await uow.commit()
         return receipts
+
+    # ------------------------------------------------------------------ automatic payments
+
+    async def confirm_transfer(
+        self,
+        uow: UnitOfWork,
+        order: Order,
+        *,
+        external_id: str,
+        amount_tiyin: int,
+        raw: dict[str, Any],
+        settings: RuntimeSettings,
+    ) -> PaymentOutcome:
+        """A HUMO transfer pays ``order`` (locked by the caller, not paid yet).
+
+        Also used when an admin attaches a transfer that arrived after the order expired:
+        the order comes back and is delivered like any other (stock is reserved again).
+        """
+        now = self.clock()
+        for receipt in await uow.receipts.for_order(order.id):
+            if receipt.status is ReceiptStatus.PENDING:
+                receipt.status = ReceiptStatus.SUPERSEDED
+        order.reject_reason = None
+        order.cancelled_at = None
+        payment = Payment(
+            order_id=order.id,
+            provider=HUMO_PROVIDER,
+            method=PaymentMethod.CARD,
+            external_id=external_id,
+            amount_tiyin=amount_tiyin,
+            status=PaymentStatus.SUCCEEDED,
+            raw=raw,
+            completed_at=now,
+        )
+        uow.payments.add(payment)
+        return await self._mark_paid(uow, order, payment, settings, now)
+
+    async def after_payment(self, outcome: PaymentOutcome) -> None:
+        """Run the post-payment hooks (notifications, Bitrefill) after the commit."""
+        await self._run_hooks(outcome)
 
     # ------------------------------------------------------------------ paid core
 

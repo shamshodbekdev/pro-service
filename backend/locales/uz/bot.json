@@ -79,7 +79,8 @@
     "autorenew_off": "Avto-yangilash: o'chiq",
     "autorenew_info": "🔁 Avto-yangilash yoqilsa, obuna tugashidan oldin eslatma va bir bosishda uzaytirish tugmasini yuboramiz.",
     "reviews_btn": "Sharhlar ({n})",
-    "reviews_btn_empty": "Sharhlar"
+    "reviews_btn_empty": "Sharhlar",
+    "unavailable": "{icon} Vaqtincha mavjud emas"
   },
   "order": {
     "title": "🧾 <b>Buyurtma {order_id}</b>",
@@ -133,8 +134,12 @@
     "receipt_expected": "Iltimos, chekni rasm yoki PDF fayl ko'rinishida yuboring.",
     "receipt_received": "{icon} <b>Chek qabul qilindi, admin tekshirmoqda.</b>\nBuyurtma: <b>{order_id}</b>\nTasdiqlangach, darhol xabar beramiz.",
     "rejected_notice": "{icon} <b>Buyurtma {order_id}: chek rad etildi.</b>\nSabab: {reason}\n\nTo'g'ri chekni {until} gacha yuborishingiz yoki buyurtmani bekor qilishingiz mumkin.",
-    "success": "{icon} <b>To'lov tasdiqlandi!</b>\nBuyurtma {order_id} — {total}",
-    "preparing": "{icon} Buyurtmangiz tayyorlanmoqda, tez orada yetkaziladi."
+    "success": "<b>To'lov qabul qilindi ✅</b>\nBuyurtma {order_id} — {total}",
+    "preparing": "{icon} Buyurtmangiz tayyorlanmoqda, tez orada yetkaziladi.",
+    "exact_amount": "💵 Aynan shu summani o'tkazing: <b>{amount}</b>",
+    "exact_warning": "{icon} <b>Summani AYNAN shunday yuboring</b> — tiyinigacha. Boshqa summa avtomatik tanilmaydi.",
+    "auto_hint": "To'lov bir necha soniyada avtomatik aniqlanadi — chek yuborish shart emas.",
+    "deadline_auto": "{icon} To'lov uchun <b>{minutes} daqiqa</b> ({until} gacha)."
   },
   "delivery": {
     "title": "{icon} <b>Buyurtma {order_id} yetkazildi!</b>\n<b>{name}</b>",
