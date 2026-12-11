@@ -37,13 +37,17 @@ from pro_service.domain.enums import (
     AdminRole,
     BroadcastAudience,
     BroadcastStatus,
+    CardType,
     ContestStatus,
+    DeliveryType,
     MediaType,
     MessageSender,
     OrderStatus,
     PaymentMethod,
     PaymentStatus,
     PromoKind,
+    PurchaseStatus,
+    ReceiptStatus,
     ReferralKind,
     ReviewStatus,
     StockStatus,
@@ -156,6 +160,16 @@ class Product(TimestampMixin, Base):
     position: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     sold_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     low_stock_threshold: Mapped[int] = mapped_column(Integer, default=3, server_default="3")
+    delivery_type: Mapped[DeliveryType] = mapped_column(
+        str_enum(DeliveryType), default=DeliveryType.STOCK, server_default="stock"
+    )
+    # Bitrefill link (delivery_type = bitrefill): product, and a package or a ranged value.
+    bitrefill_product_id: Mapped[str | None] = mapped_column(String(128))
+    bitrefill_package_id: Mapped[str | None] = mapped_column(String(160))
+    bitrefill_value: Mapped[str | None] = mapped_column(String(32))
+    bitrefill_name: Mapped[str | None] = mapped_column(String(160))
+    bitrefill_cost: Mapped[str | None] = mapped_column(String(32))  # in the account currency
+    bitrefill_currency: Mapped[str | None] = mapped_column(String(8))
 
     category: Mapped[Category] = relationship(back_populates="products", lazy="joined")
 
@@ -272,7 +286,7 @@ class Order(TimestampMixin, Base):
     discount_tiyin: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
     total_tiyin: Mapped[int] = mapped_column(BigInteger)
     status: Mapped[OrderStatus] = mapped_column(
-        str_enum(OrderStatus), default=OrderStatus.PENDING, index=True
+        str_enum(OrderStatus), default=OrderStatus.AWAITING_PAYMENT, index=True
     )
     payment_method: Mapped[PaymentMethod | None] = mapped_column(str_enum(PaymentMethod))
     auto_renew: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
@@ -285,6 +299,14 @@ class Order(TimestampMixin, Base):
     # Snapshot of the product name at purchase time (product can be renamed later).
     product_name: Mapped[I18nText] = mapped_column(JSONB)
     bot_message_id: Mapped[int | None] = mapped_column(BigInteger)
+    # The card shown to the customer, frozen at order time (cards can be edited later).
+    card_snapshot: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    # What the customer received (stock item, Bitrefill code or admin text), Fernet-encrypted.
+    delivery_enc: Mapped[bytes | None] = mapped_column(LargeBinary)
+    reviewed_by: Mapped[int | None] = mapped_column(BigInteger)
+    reviewed_at: Mapped[datetime | None] = mapped_column()
+    reject_reason: Mapped[str | None] = mapped_column(Text)
+    attention_reason: Mapped[str | None] = mapped_column(String(48))
 
     user: Mapped[User] = relationship(lazy="joined")
     product: Mapped[Product] = relationship(lazy="joined")
@@ -292,6 +314,89 @@ class Order(TimestampMixin, Base):
     @property
     def public_id(self) -> str:
         return f"BOT-{self.id}"
+
+
+class PaymentCard(TimestampMixin, Base):
+    """A card customers transfer money to (ADR-0015)."""
+
+    __tablename__ = "payment_cards"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    number: Mapped[str] = mapped_column(String(32))  # digits only
+    holder_name: Mapped[str] = mapped_column(String(128))
+    card_type: Mapped[CardType] = mapped_column(str_enum(CardType), default=CardType.HUMO)
+    bank: Mapped[str] = mapped_column(String(64), default="", server_default="")
+    is_primary: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
+    last_used_at: Mapped[datetime | None] = mapped_column()
+
+    @property
+    def masked(self) -> str:
+        return f"•••• {self.number[-4:]}" if len(self.number) >= 4 else "••••"
+
+    def snapshot(self) -> dict[str, Any]:
+        return {
+            "id": self.id,
+            "number": self.number,
+            "holder_name": self.holder_name,
+            "card_type": self.card_type.value,
+            "bank": self.bank,
+        }
+
+
+class Receipt(TimestampMixin, Base):
+    """A payment receipt (photo or PDF) sent by the customer for an order."""
+
+    __tablename__ = "receipts"
+    __table_args__ = (Index("ix_receipts_status_created", "status", "created_at"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    order_id: Mapped[int] = mapped_column(ForeignKey("orders.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    status: Mapped[ReceiptStatus] = mapped_column(
+        str_enum(ReceiptStatus), default=ReceiptStatus.PENDING
+    )
+    kind: Mapped[str] = mapped_column(String(16))  # photo | document
+    file_id: Mapped[str | None] = mapped_column(String(256))  # Telegram file id, once known
+    file_path: Mapped[str | None] = mapped_column(
+        String(255)
+    )  # local copy under RECEIPT_DIR (never public)
+    file_name: Mapped[str | None] = mapped_column(String(128))
+    mime_type: Mapped[str | None] = mapped_column(String(64))
+    reviewed_by: Mapped[int | None] = mapped_column(BigInteger)
+    reviewed_at: Mapped[datetime | None] = mapped_column()
+    reject_reason: Mapped[str | None] = mapped_column(Text)
+    reminded_at: Mapped[datetime | None] = mapped_column()
+    # Admin chat messages that show this receipt: [[chat_id, message_id], ...]
+    admin_messages: Mapped[list[Any]] = mapped_column(JSONB, default=list, server_default="[]")
+
+    order: Mapped[Order] = relationship(lazy="joined")
+
+
+class BitrefillPurchase(TimestampMixin, Base):
+    """Exactly one Bitrefill purchase per order (ADR-0016): the row exists before the call."""
+
+    __tablename__ = "bitrefill_purchases"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    order_id: Mapped[int] = mapped_column(ForeignKey("orders.id", ondelete="CASCADE"), unique=True)
+    product_id: Mapped[str] = mapped_column(String(128))
+    package_id: Mapped[str | None] = mapped_column(String(160))
+    value: Mapped[str | None] = mapped_column(String(32))
+    status: Mapped[PurchaseStatus] = mapped_column(
+        str_enum(PurchaseStatus), default=PurchaseStatus.CREATING
+    )
+    invoice_id: Mapped[str | None] = mapped_column(String(128), unique=True)
+    bitrefill_order_ids: Mapped[list[str]] = mapped_column(
+        ARRAY(String(128)), default=list, server_default="{}"
+    )
+    invoice_status: Mapped[str | None] = mapped_column(String(32))
+    attempts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    polls: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    last_error: Mapped[str | None] = mapped_column(Text)
+    raw_enc: Mapped[bytes | None] = mapped_column(LargeBinary)  # API answers, encrypted
+    next_poll_at: Mapped[datetime | None] = mapped_column(index=True)
+    completed_at: Mapped[datetime | None] = mapped_column()
 
 
 class Payment(TimestampMixin, Base):
@@ -302,7 +407,7 @@ class Payment(TimestampMixin, Base):
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     order_id: Mapped[int] = mapped_column(ForeignKey("orders.id", ondelete="CASCADE"), index=True)
-    provider: Mapped[str] = mapped_column(String(16))  # demo | payme | click
+    provider: Mapped[str] = mapped_column(String(16))  # manual | payme | click
     method: Mapped[PaymentMethod] = mapped_column(str_enum(PaymentMethod))
     external_id: Mapped[str] = mapped_column(String(128))
     amount_tiyin: Mapped[int] = mapped_column(BigInteger)

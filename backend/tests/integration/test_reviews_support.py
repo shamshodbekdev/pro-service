@@ -1,7 +1,7 @@
 import pytest
 
 from pro_service.core.exceptions import ConflictError, NotFoundError, ValidationError
-from pro_service.domain.enums import MediaType, PaymentMethod, ReviewStatus, TicketStatus
+from pro_service.domain.enums import MediaType, ReviewStatus, TicketStatus
 
 from .conftest import World
 
@@ -11,8 +11,7 @@ pytestmark = pytest.mark.integration
 async def _delivered_order(world: World, uid: int) -> int:
     product = await world.product()
     order = await world.checkout.create_order(uid, product.id)
-    payment = await world.checkout.start_payment(order.id, uid, PaymentMethod.PAYME)
-    await world.checkout.demo_confirm(payment.external_id, uid)
+    await world.pay(order)
     return order.id
 
 

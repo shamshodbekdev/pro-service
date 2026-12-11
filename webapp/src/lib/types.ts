@@ -1,6 +1,16 @@
 export type Lang = "uz" | "ru" | "en";
-export type OrderStatus = "pending" | "paid" | "delivered" | "cancelled" | "expired" | "refunded";
-export type PaymentMethod = "payme" | "click";
+export type OrderStatus =
+  | "awaiting_payment"
+  | "pending_review"
+  | "paid"
+  | "delivering"
+  | "delivered"
+  | "rejected"
+  | "expired"
+  | "cancelled"
+  | "needs_attention"
+  | "refunded";
+export type PaymentMethod = "card" | "payme" | "click";
 export type PaymentStatus = "pending" | "succeeded" | "failed" | "cancelled" | "refunded";
 
 export interface Page<T> {
@@ -16,8 +26,8 @@ export interface Config {
   bot_username: string;
   languages: Lang[];
   default_language: Lang;
-  payment_methods: PaymentMethod[];
-  test_mode: boolean;
+  payment_instructions: string;
+  receipt_max_bytes: number;
   order_expiry_minutes: number;
   reviews_channel_url: string;
   support_username: string;
@@ -65,6 +75,8 @@ export interface Product extends ProductBrief {
   discount_percent: number;
   stock: number;
   in_stock: boolean;
+  /** Bitrefill or manual delivery: always available, no stock count. */
+  on_demand: boolean;
   sold_count: number;
   rating: number | null;
   reviews_count: number;
@@ -90,8 +102,22 @@ export interface Payment {
   provider: string;
   status: PaymentStatus;
   amount: number;
-  pay_url: string | null;
-  test_mode: boolean;
+}
+
+export interface PayCard {
+  /** Digits only; formatted in groups of four for display. */
+  number: string;
+  holder_name: string;
+  card_type: string;
+  bank: string;
+}
+
+export interface ReceiptBrief {
+  id: number;
+  status: "pending" | "approved" | "rejected" | "superseded";
+  kind: "photo" | "document";
+  created_at: string;
+  reject_reason: string | null;
 }
 
 export interface Order {
@@ -113,13 +139,15 @@ export interface Order {
   delivered_at: string | null;
   can_review: boolean;
   payment: Payment | null;
+  card: PayCard | null;
+  reject_reason: string | null;
+  receipt: ReceiptBrief | null;
 }
 
 export interface Credentials {
   order_id: number;
   public_id: string;
   credentials: string;
-  test_mode: boolean;
   valid_until: string | null;
 }
 

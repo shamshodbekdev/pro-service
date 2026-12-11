@@ -18,7 +18,6 @@ from pro_service.payments.base import PaymentIntent, PaymentRequest
 
 class PaymeProvider:
     name = "payme"
-    is_test = False
 
     def __init__(self, settings: Settings) -> None:
         self.merchant_id = settings.payme_merchant_id

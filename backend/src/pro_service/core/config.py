@@ -33,8 +33,8 @@ _WEBHOOK_SECRET = re.compile(r"[A-Za-z0-9_-]{16,256}")
 
 
 class PaymentMode(StrEnum):
-    DEMO = "demo"
-    LIVE = "live"
+    MANUAL = "manual"  # card transfer + receipt, confirmed by an admin (ADR-0015)
+    LIVE = "live"  # Payme/Click: Stage 2, refused at start until implemented
 
 
 class Settings(BaseSettings):
@@ -72,14 +72,20 @@ class Settings(BaseSettings):
     redis_url: SecretStr = SecretStr("redis://127.0.0.1:6379/0")
     db_pool_size: int = 5
     db_max_overflow: int = 5
-    media_dir: Path = Path("/var/lib/pro-service/media")
+    media_dir: Path = Path("/var/lib/pro-service/media")  # public: served at /api/media
+    receipt_dir: Path = Path("/var/lib/pro-service/receipts")  # private: admins only
     backup_dir: Path = Path("/var/lib/pro-service/backups")
     backup_keep_days: int = 14
 
     # --- business ---
     stock_encryption_key: SecretStr
     default_language: str = "uz"
-    payment_mode: PaymentMode = PaymentMode.DEMO
+    payment_mode: PaymentMode = PaymentMode.MANUAL
+
+    # --- Bitrefill (ADR-0016); a key saved in the admin panel overrides this one ---
+    bitrefill_api_key: SecretStr | None = None
+    bitrefill_base_url: str = "https://api.bitrefill.com/v2"
+    receipt_max_bytes: int = 10 * 1024 * 1024
 
     # --- payment providers (Stage 2) ---
     payme_merchant_id: str | None = None
@@ -116,7 +122,8 @@ class Settings(BaseSettings):
         # Payme and Click are Stage 2 placeholders: refuse to start rather than fail at checkout.
         if self.payment_mode is PaymentMode.LIVE:
             raise ValueError(
-                "PAYMENT_MODE=live needs the Stage 2 Payme/Click integration; use PAYMENT_MODE=demo"
+                "PAYMENT_MODE=live needs the Stage 2 Payme/Click integration; "
+                "use PAYMENT_MODE=manual"
             )
         return self
 

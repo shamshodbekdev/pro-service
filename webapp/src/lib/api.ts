@@ -7,8 +7,6 @@ import type {
   Me,
   Order,
   Page,
-  Payment,
-  PaymentMethod,
   Product,
   Profile,
   PromoQuote,
@@ -73,6 +71,21 @@ export async function request<T>(
   return data as T;
 }
 
+/** A private file (a receipt) as a blob: the request carries the Telegram auth header. */
+export async function requestBlob(path: string): Promise<Blob> {
+  const url = new URL(`/api${path}`, window.location.origin);
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      headers: { Authorization: `tma ${initData()}`, "Accept-Language": language },
+    });
+  } catch {
+    throw new ApiError(0, "network", "");
+  }
+  if (!response.ok) throw new ApiError(response.status, "unexpected", "");
+  return response.blob();
+}
+
 export const api = {
   config: () => request<Config>("GET", "/v1/config"),
   me: () => request<Me>("GET", "/v1/me"),
@@ -98,18 +111,14 @@ export const api = {
   applyPromo: (id: number, code: string | null) =>
     request<Order>("POST", `/v1/orders/${id}/promo`, { body: { code } }),
   cancelOrder: (id: number) => request<Order>("POST", `/v1/orders/${id}/cancel`),
-  pay: (id: number, method: PaymentMethod) =>
-    request<Order>("POST", `/v1/orders/${id}/pay`, { body: { method } }),
+  uploadReceipt: (id: number, file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return request<Order>("POST", `/v1/orders/${id}/receipt`, { form });
+  },
   credentials: (id: number) => request<Credentials>("GET", `/v1/orders/${id}/credentials`),
   quotePromo: (product_id: number, code: string) =>
     request<PromoQuote>("POST", "/v1/promo/quote", { body: { product_id, code } }),
-
-  demoPayment: (externalId: string) =>
-    request<{ payment: Payment; order: Order }>("GET", `/v1/payments/demo/${externalId}`),
-  demoConfirm: (externalId: string) =>
-    request<Order>("POST", `/v1/payments/demo/${externalId}/confirm`),
-  demoCancel: (externalId: string) =>
-    request<Order>("POST", `/v1/payments/demo/${externalId}/cancel`),
 
   subscriptions: () => request<Subscription[]>("GET", "/v1/subscriptions"),
   setAutoRenew: (id: number, auto_renew: boolean) =>

@@ -1,6 +1,6 @@
 /** Admin API client (`/api/v1/admin/*`). Amounts are in tiyin, like the user API. */
 
-import { request } from "@/lib/api";
+import { request, requestBlob } from "@/lib/api";
 import type { Page } from "@/lib/types";
 
 export type I18n = Partial<Record<"uz" | "ru" | "en", string>>;
@@ -19,10 +19,23 @@ export interface UserBrief {
   created_at: string;
 }
 
+export type AdminOrderStatus =
+  | "awaiting_payment"
+  | "pending_review"
+  | "paid"
+  | "delivering"
+  | "delivered"
+  | "rejected"
+  | "expired"
+  | "cancelled"
+  | "needs_attention"
+  | "refunded";
+export type DeliveryType = "stock" | "bitrefill" | "manual";
+
 export interface AdminOrder {
   id: number;
   public_id: string;
-  status: "pending" | "paid" | "delivered" | "cancelled" | "expired" | "refunded";
+  status: AdminOrderStatus;
   user: UserBrief;
   product_id: number;
   product_name: I18n;
@@ -39,6 +52,106 @@ export interface AdminOrder {
   delivered_at: string | null;
   cancelled_at: string | null;
   refunded_at: string | null;
+  expires_at: string;
+  delivery_type: DeliveryType;
+  attention_reason: string | null;
+  reject_reason: string | null;
+  reviewed_by: number | null;
+  reviewed_at: string | null;
+  card_last4: string | null;
+}
+
+export interface AdminReceipt {
+  id: number;
+  order_id: number;
+  status: "pending" | "approved" | "rejected" | "superseded";
+  kind: "photo" | "document";
+  file_name: string | null;
+  mime_type: string | null;
+  has_file: boolean;
+  reviewed_by: number | null;
+  reviewed_at: string | null;
+  reject_reason: string | null;
+  created_at: string;
+}
+
+export interface PaymentQueueItem {
+  receipt: AdminReceipt;
+  order: AdminOrder;
+}
+
+export interface PurchaseInfo {
+  status: "creating" | "pending" | "complete" | "failed" | "uncertain";
+  product_id: string;
+  package_id: string | null;
+  value: string | null;
+  invoice_id: string | null;
+  invoice_status: string | null;
+  attempts: number;
+  last_error: string | null;
+  created_at: string;
+  completed_at: string | null;
+}
+
+export interface ReviewDecision {
+  handled: boolean;
+  reviewer_id: number | null;
+  reviewer_name: string | null;
+  order: AdminOrder;
+}
+
+export interface PaymentCard {
+  id: number;
+  masked: string;
+  last4: string;
+  holder_name: string;
+  card_type: "humo" | "uzcard" | "visa" | "mastercard" | "other";
+  bank: string;
+  is_primary: boolean;
+  is_active: boolean;
+  last_used_at: string | null;
+}
+
+export interface CardInput {
+  number: string;
+  holder_name: string;
+  card_type: PaymentCard["card_type"];
+  bank: string;
+  is_primary: boolean;
+  is_active: boolean;
+}
+
+export interface Balance {
+  amount: string;
+  currency: string;
+  low: boolean;
+}
+
+export interface BitrefillStatus {
+  source: "db" | "env" | "none";
+  masked: string | null;
+  updated_at: string | null;
+  updated_by: number | null;
+  balance: Balance | null;
+}
+
+export interface BitrefillProduct {
+  id: string;
+  name: string;
+  country_code: string;
+  country_name: string;
+  currency: string;
+  image: string | null;
+  in_stock: boolean;
+  packages: { id: string; value: string; price: string | null }[];
+  range: { min: string; max: string; step: string; price_rate: string | null } | null;
+}
+
+export interface Counters {
+  pending_review: number;
+  needs_attention: number;
+  manual_delivery: number;
+  open_tickets: number;
 }
 
 export interface AdminOrderDetail extends AdminOrder {
@@ -52,6 +165,8 @@ export interface AdminOrderDetail extends AdminOrder {
     created_at: string;
     completed_at: string | null;
   }[];
+  receipts: AdminReceipt[];
+  purchase: PurchaseInfo | null;
 }
 
 export interface Dashboard {
@@ -67,6 +182,9 @@ export interface Dashboard {
   orders_month: number;
   pending_orders: number;
   manual_delivery: number;
+  pending_review: number;
+  needs_attention: number;
+  delivering: number;
   open_tickets: number;
   pending_reviews: number;
   days: { day: string; orders: number; revenue: number }[];
@@ -84,7 +202,7 @@ export interface Dashboard {
     stock: number;
     threshold: number;
   }[];
-  test_mode: boolean;
+  bitrefill_balance: Balance | null;
 }
 
 export interface AdminProduct {
@@ -107,6 +225,13 @@ export interface AdminProduct {
   sold_count: number;
   stock: number;
   low_stock_threshold: number;
+  delivery_type: DeliveryType;
+  bitrefill_product_id: string | null;
+  bitrefill_package_id: string | null;
+  bitrefill_value: string | null;
+  bitrefill_name: string | null;
+  bitrefill_cost: string | null;
+  bitrefill_currency: string | null;
 }
 
 export type ProductPatch = Partial<
@@ -237,6 +362,11 @@ export interface RuntimeSettings {
   custom_emoji_enabled: boolean;
   low_stock_alerts: boolean;
   maintenance_mode: boolean;
+  receipt_reminder_minutes: number;
+  card_rotation: boolean;
+  payment_instructions: I18n;
+  bitrefill_low_balance: number;
+  usd_uzs_rate: number;
 }
 
 export interface AdminEntry {
@@ -338,6 +468,38 @@ export const adminApi = {
     request<Broadcast>("POST", `${A}/broadcasts`, { body }),
   cancelBroadcast: (id: number) => request<Broadcast>("POST", `${A}/broadcasts/${id}/cancel`),
 
+  counters: () => request<Counters>("GET", `${A}/counters`),
+  receiptFile: (id: number) => requestBlob(`${A}/receipts/${id}/file`),
+  payments: (query: { status?: string; q?: string; page?: number }) =>
+    request<Page<PaymentQueueItem>>("GET", `${A}/payments`, { query }),
+  approve: (orderId: number) => request<ReviewDecision>("POST", `${A}/orders/${orderId}/approve`),
+  reject: (orderId: number, reason: string) =>
+    request<ReviewDecision>("POST", `${A}/orders/${orderId}/reject`, { body: { reason } }),
+  retryDelivery: (orderId: number, force = false) =>
+    request<AdminOrder>("POST", `${A}/orders/${orderId}/retry`, { body: { force } }),
+
+  cards: () => request<PaymentCard[]>("GET", `${A}/cards`),
+  cardNumber: (id: number) => request<{ number: string }>("GET", `${A}/cards/${id}/number`),
+  saveCard: (body: CardInput, id?: number) =>
+    id
+      ? request<PaymentCard>("PUT", `${A}/cards/${id}`, { body })
+      : request<PaymentCard>("POST", `${A}/cards`, { body }),
+  deleteCard: (id: number) => request<undefined>("DELETE", `${A}/cards/${id}`),
+
+  bitrefill: () => request<BitrefillStatus>("GET", `${A}/bitrefill`),
+  setBitrefillKey: (key: string) =>
+    request<BitrefillStatus>("PUT", `${A}/bitrefill/key`, { body: { key } }),
+  removeBitrefillKey: () => request<BitrefillStatus>("DELETE", `${A}/bitrefill/key`),
+  testBitrefill: () =>
+    request<{ ok: boolean; error: string | null; balance: Balance | null }>(
+      "POST",
+      `${A}/bitrefill/test`,
+    ),
+  bitrefillSearch: (q: string, country?: string) =>
+    request<BitrefillProduct[]>("GET", `${A}/bitrefill/products`, { query: { q, country } }),
+  bitrefillProduct: (id: string) =>
+    request<BitrefillProduct>("GET", `${A}/bitrefill/products/${encodeURIComponent(id)}`),
+
   settings: () => request<RuntimeSettings>("GET", `${A}/settings`),
   updateSettings: (body: Partial<RuntimeSettings>) =>
     request<RuntimeSettings>("PATCH", `${A}/settings`, { body }),
@@ -365,6 +527,10 @@ export const adminKeys = {
   ticket: (id: number) => ["admin", "ticket", id] as const,
   broadcasts: ["admin", "broadcasts"] as const,
   settings: ["admin", "settings"] as const,
+  counters: ["admin", "counters"] as const,
+  payments: (q: object) => ["admin", "payments", q] as const,
+  cards: ["admin", "cards"] as const,
+  bitrefill: ["admin", "bitrefill"] as const,
   emoji: ["admin", "emoji"] as const,
   audit: (page: number) => ["admin", "audit", page] as const,
 };

@@ -11,6 +11,7 @@ from pro_service.bot.broadcaster import Broadcaster
 from pro_service.db.models import Order, Subscription
 from pro_service.domain.enums import OrderStatus, SubscriptionStatus
 
+from .conftest import BITREFILL_URL
 from .support import RecordingSession
 from .test_api import Api, api  # noqa: F401  (fixture)
 
@@ -24,9 +25,10 @@ OTHER = 51
 async def buy(api: Api, uid: int, query: str = "Canva Edu") -> dict[str, Any]:
     pid = (await api.get("/api/v1/products", uid, params={"q": query})).json()["items"][0]["id"]
     order = (await api.post("/api/v1/orders", uid, {"product_id": pid, "auto_renew": True})).json()
-    order = (await api.post(f"/api/v1/orders/{order['id']}/pay", uid, {"method": "payme"})).json()
-    ext = order["payment"]["external_id"]
-    done: dict[str, Any] = (await api.post(f"/api/v1/payments/demo/{ext}/confirm", uid)).json()
+    assert (await api.upload(order["id"], uid)).status_code == 200
+    decision = (await api.post(f"/api/v1/admin/orders/{order['id']}/approve", SUPER)).json()
+    assert decision["handled"]
+    done: dict[str, Any] = (await api.get(f"/api/v1/orders/{order['id']}", uid)).json()
     return done
 
 
@@ -66,7 +68,8 @@ async def test_dashboard_orders_refund_and_manual_delivery(api: Api) -> None:
 
     d = (await api.get("/api/v1/admin/dashboard", SUPER)).json()
     assert d["orders_today"] == 2 and d["revenue_today"] == first["total"] + second["total"]
-    assert d["test_mode"] is True and len(d["days"]) == 14
+    assert "test_mode" not in d and len(d["days"]) == 14
+    assert d["pending_review"] == 0 and d["bitrefill_balance"] is None
     assert d["top_products"][0]["revenue"] >= d["top_products"][-1]["revenue"]
 
     page = (await api.get("/api/v1/admin/orders", SUPER, params={"q": f"BOT-{first['id']}"})).json()
@@ -199,7 +202,7 @@ async def test_users_promos_banners_and_settings(api: Api) -> None:
     assert r.status_code == 204
 
     settings = (await api.get("/api/v1/admin/settings", SUPER)).json()
-    assert "payment_mode" not in settings and settings["order_expiry_minutes"] == 15
+    assert "payment_mode" not in settings and settings["order_expiry_minutes"] == 30
     patched = (
         await api.patch("/api/v1/admin/settings", SUPER, {"order_expiry_minutes": 20})
     ).json()
@@ -282,3 +285,171 @@ async def test_reviews_tickets_and_broadcast(api: Api) -> None:
     cancelled = (await api.post(f"/api/v1/admin/broadcasts/{second['id']}/cancel", SUPER)).json()
     assert cancelled["status"] == "cancelled"
     assert await broadcaster.run_once() is False
+
+
+async def test_rejecting_a_receipt_needs_a_reason(api: Api) -> None:
+    await api.register(BUYER)
+    pid = (await api.get("/api/v1/products", BUYER)).json()["items"][0]["id"]
+    order = (await api.post("/api/v1/orders", BUYER, {"product_id": pid})).json()
+    await api.upload(order["id"], BUYER)
+    assert (await api.get("/api/v1/admin/counters", SUPER)).json()["pending_review"] == 1
+    empty = await api.post(f"/api/v1/admin/orders/{order['id']}/reject", SUPER, {"reason": ""})
+    assert empty.status_code == 422
+    api.session.requests.clear()
+    r = await api.post(f"/api/v1/admin/orders/{order['id']}/reject", SUPER, {"reason": "Summa"})
+    assert r.json()["handled"] and r.json()["order"]["status"] == "rejected"
+    assert r.json()["order"]["reject_reason"] == "Summa"
+    sent = [x for x in api.session.requests if isinstance(x, SendMessage)]
+    assert any(int(x.chat_id) == BUYER and "Summa" in x.text for x in sent)
+    mine = (await api.get(f"/api/v1/orders/{order['id']}", BUYER)).json()
+    assert mine["reject_reason"] == "Summa" and mine["card"] is not None  # may pay again
+    assert (await api.get("/api/v1/admin/counters", SUPER)).json()["pending_review"] == 0
+
+
+async def test_cards_are_super_admin_only_and_masked(api: Api) -> None:
+    await api.register(BUYER)
+    r = await api.client.put(
+        "/api/v1/admin/admins", headers=api.auth(SUPER), json={"user_id": BUYER, "role": "admin"}
+    )
+    assert r.status_code == 200
+    assert (await api.get("/api/v1/admin/cards", BUYER)).status_code == 403
+    body = {"number": "5614 6812 3456 7890", "holder_name": "VALI", "card_type": "uzcard"}
+    assert (await api.post("/api/v1/admin/cards", BUYER, body)).status_code == 403
+
+    created = await api.post("/api/v1/admin/cards", SUPER, {**body, "is_primary": True})
+    assert created.status_code == 201
+    card = created.json()
+    assert card["masked"].endswith("7890") and "6812 3456" not in card["masked"]
+    assert card["is_primary"]
+    cards = (await api.get("/api/v1/admin/cards", SUPER)).json()
+    assert sum(c["is_primary"] for c in cards) == 1  # the new primary replaced the old one
+    full = (await api.get(f"/api/v1/admin/cards/{card['id']}/number", SUPER)).json()
+    assert full["number"] == "5614681234567890"
+    bad = await api.post("/api/v1/admin/cards", SUPER, {**body, "number": "1234 5678"})
+    assert bad.status_code == 422
+    updated = await api.client.put(
+        f"/api/v1/admin/cards/{card['id']}",
+        headers=api.auth(SUPER),
+        json={**body, "is_active": False},
+    )
+    assert updated.json()["is_active"] is False
+    deleted = await api.client.delete(f"/api/v1/admin/cards/{card['id']}", headers=api.auth(SUPER))
+    assert deleted.status_code == 204
+
+
+async def test_payment_settings_need_super_admin(api: Api) -> None:
+    await api.register(BUYER)
+    await api.client.put(
+        "/api/v1/admin/admins", headers=api.auth(SUPER), json={"user_id": BUYER, "role": "admin"}
+    )
+    assert (
+        await api.patch("/api/v1/admin/settings", BUYER, {"order_expiry_minutes": 45})
+    ).status_code == 403
+    assert (
+        await api.patch("/api/v1/admin/settings", BUYER, {"brand_name": "Pro"})
+    ).status_code == 200
+    changed = (
+        await api.patch(
+            "/api/v1/admin/settings",
+            SUPER,
+            {
+                "order_expiry_minutes": 45,
+                "receipt_reminder_minutes": 5,
+                "card_rotation": True,
+                "payment_instructions": {"uz": "Aniq summani o'tkazing", "ru": "", "en": ""},
+            },
+        )
+    ).json()
+    assert changed["order_expiry_minutes"] == 45 and changed["card_rotation"] is True
+    assert (
+        await api.patch("/api/v1/admin/settings", SUPER, {"order_expiry_minutes": 1})
+    ).status_code == 422
+
+
+async def test_bitrefill_key_management_and_linking(api: Api) -> None:
+    import respx
+
+    key = "personal-api-key-0000111122223333"
+    await api.register(BUYER)
+    await api.client.put(
+        "/api/v1/admin/admins", headers=api.auth(SUPER), json={"user_id": BUYER, "role": "admin"}
+    )
+    status = (await api.get("/api/v1/admin/bitrefill", BUYER)).json()
+    assert status["source"] == "none" and status["masked"] is None
+    put = api.client.put
+    assert (
+        await put("/api/v1/admin/bitrefill/key", headers=api.auth(BUYER), json={"key": key})
+    ).status_code == 403
+    assert (await api.post("/api/v1/admin/bitrefill/test", BUYER)).status_code == 403
+
+    with respx.mock(base_url=BITREFILL_URL, assert_all_called=False) as mock:
+        balance = mock.get("/accounts/balance").respond(
+            200, json={"data": {"balance": 12.5, "currency": "USD"}}
+        )
+        mock.get("/ping").respond(200, json={"data": {"message": "pong"}})
+        search = mock.get("/products/search").respond(
+            200,
+            json={
+                "data": [
+                    {
+                        "id": "steam-usa",
+                        "name": "Steam",
+                        "country_code": "US",
+                        "currency": "USD",
+                        "in_stock": True,
+                        "packages": [{"id": "steam-usa<&>10", "value": "10", "price": 10.2}],
+                    }
+                ]
+            },
+        )
+        saved = await put("/api/v1/admin/bitrefill/key", headers=api.auth(SUPER), json={"key": key})
+        body = saved.json()
+        assert body["source"] == "db" and body["masked"] == "••••3333"
+        assert key not in saved.text
+        assert body["balance"] == {"amount": "12.5", "currency": "USD", "low": True}
+        assert balance.calls[-1].request.headers["authorization"] == f"Bearer {key}"
+
+        test = (await api.post("/api/v1/admin/bitrefill/test", SUPER)).json()
+        assert test["ok"] and test["balance"]["amount"] == "12.5"
+        dash = (await api.get("/api/v1/admin/dashboard", SUPER)).json()
+        assert dash["bitrefill_balance"]["currency"] == "USD"
+
+        found = (
+            await api.get("/api/v1/admin/bitrefill/products", BUYER, params={"q": "steam"})
+        ).json()
+        assert found[0]["packages"][0]["id"] == "steam-usa<&>10"
+        assert search.calls[-1].request.url.params["q"] == "steam"
+
+    pid = (await api.get("/api/v1/admin/products", SUPER)).json()[0]["id"]
+    unlinked = await api.patch(
+        f"/api/v1/admin/products/{pid}", SUPER, {"delivery_type": "bitrefill"}
+    )
+    assert unlinked.status_code == 422
+    assert unlinked.json()["error"]["code"] == "bitrefill_not_linked"
+    linked = (
+        await api.patch(
+            f"/api/v1/admin/products/{pid}",
+            SUPER,
+            {
+                "delivery_type": "bitrefill",
+                "bitrefill_product_id": "steam-usa",
+                "bitrefill_package_id": "steam-usa<&>10",
+                "bitrefill_name": "Steam 10 USD",
+                "bitrefill_cost": "10.2",
+                "bitrefill_currency": "USD",
+            },
+        )
+    ).json()
+    assert linked["delivery_type"] == "bitrefill" and linked["bitrefill_cost"] == "10.2"
+
+    removed = (
+        await api.client.delete("/api/v1/admin/bitrefill/key", headers=api.auth(SUPER))
+    ).json()
+    assert removed["source"] == "none"
+    async with api.services.container.uow() as uow:
+        from pro_service.db.models import AuditLog
+
+        rows = (await uow.session.execute(select(AuditLog))).scalars().all()
+    actions = [r.action for r in rows]
+    assert "bitrefill.key_set" in actions and "bitrefill.key_removed" in actions
+    assert all(key not in str(r.data) for r in rows)

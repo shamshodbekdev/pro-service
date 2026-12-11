@@ -1,4 +1,4 @@
-"""Outgoing notifications. Used by the bot, the API (demo payments) and the worker.
+"""Outgoing notifications. Used by the bot, the API and the scheduled jobs.
 
 Only needs an aiogram :class:`Bot` (an HTTP client), not the dispatcher, so any
 process can send the same, localized messages.
@@ -19,17 +19,18 @@ from aiogram.exceptions import (
     TelegramNotFound,
     TelegramRetryAfter,
 )
-from aiogram.types import InlineKeyboardMarkup, Message
+from aiogram.types import BufferedInputFile, InlineKeyboardMarkup, Message
 
-from pro_service.bot.callbacks import Menu, Prod, ReviewMod, Sub, Ticket
+from pro_service.bot.callbacks import Ful, Menu, Prod, Rcp, ReviewMod, Sub, Ticket
 from pro_service.bot.context import UIFactory
 from pro_service.bot.screens import orders as order_screens
-from pro_service.bot.ui import UI, Markup, kb, send
+from pro_service.bot.ui import UI, Markup, Rows, kb, send
 from pro_service.core.logging import get_logger
-from pro_service.db.models import Order, Review, Subscription, User
-from pro_service.domain.enums import AdminRole, MediaType
+from pro_service.db.models import Order, Receipt, Review, Subscription, User
+from pro_service.delivery.base import Delivery
+from pro_service.domain.enums import AdminRole, DeliveryType, MediaType, ReceiptStatus
 from pro_service.services.accounts import RegistrationResult
-from pro_service.services.checkout import PaymentOutcome
+from pro_service.services.checkout import PaymentOutcome, ReviewResult
 from pro_service.services.registry import Services
 from pro_service.services.subscriptions import Reminder
 from pro_service.services.support import TicketPost
@@ -37,6 +38,17 @@ from pro_service.services.support import TicketPost
 log = get_logger(__name__)
 
 Builder = Callable[[UI], tuple[str, Markup]]
+
+
+REJECT_REASONS = ("amount", "unreadable", "not_received", "duplicate")
+
+
+def _file_id_of(message: Message) -> str | None:
+    if message.photo:
+        return message.photo[-1].file_id
+    if message.document:
+        return message.document.file_id
+    return None
 
 
 def user_label(user: User | None) -> str:
@@ -102,20 +114,16 @@ class Notifier:
     # ------------------------------------------------------------------ events
 
     async def on_payment(self, outcome: PaymentOutcome) -> None:
+        """An admin approved a receipt: tell the customer, deliver, inform admins."""
         if outcome.already_processed:
             return
         order = outcome.order
         ui = await self.ui.for_user(order.user_id)
 
-        # 1. The payment result is a new message. The order message keeps its text; only its
-        #    pay buttons are retired so nothing stale stays clickable.
-        if order.bot_message_id:
-            with contextlib.suppress(TelegramBadRequest):
-                await self.bot.edit_message_reply_markup(
-                    chat_id=order.user_id, message_id=order.bot_message_id, reply_markup=None
-                )
+        # 1. The payment result is a new message; the order message only loses its buttons.
+        await self._retire_order_buttons(order)
         banner_text, banner_kb = order_screens.paid_banner(
-            ui, order, manual=outcome.needs_manual_delivery
+            ui, order, preparing=outcome.delivery is None
         )
         await self.deliver(order.user_id, banner_text, banner_kb)
 
@@ -127,11 +135,6 @@ class Notifier:
             await self.deliver(order.user_id, text, markup, protect_content=True)
 
         # 3. Admins.
-        product = ui.pick(order.product_name)
-        method = (
-            order_screens.METHOD_NAMES.get(order.payment_method) if order.payment_method else "—"
-        )
-
         def admin_order(aui: UI) -> tuple[str, Markup]:
             return aui.t(
                 "admin.order_new",
@@ -139,19 +142,30 @@ class Notifier:
                 product=escape(
                     f"{aui.pick(order.product_name)} · {aui.duration(order.product.duration_days)}"
                 ),
-                total=aui.money(order.total_tiyin)
-                + (" 🧪" if outcome.payment.provider == "demo" else ""),
-                method=method or "—",
+                total=aui.money(order.total_tiyin),
+                method=aui.t("admin.method_card"),
                 user=user_label(order.user),
                 stock=outcome.stock_left if outcome.stock_left is not None else "—",
             ), None
 
         await self.to_admins(admin_order, minimum=AdminRole.ADMIN)
         if outcome.needs_manual_delivery:
+            product = ui.pick(order.product_name)
             await self.to_admins(
                 lambda a: (
                     a.t("admin.manual_delivery", order_id=order.public_id, product=escape(product)),
-                    None,
+                    kb(
+                        [
+                            [
+                                a.btn(
+                                    a.t("admin.deliver_btn"),
+                                    Ful(id=order.id, a="dm"),
+                                    icon="status.gift",
+                                    style="primary",
+                                )
+                            ]
+                        ]
+                    ),
                 ),
                 minimum=AdminRole.ADMIN,
             )
@@ -183,16 +197,236 @@ class Notifier:
                 ),
             )
 
-    async def on_manual_delivery(self, outcome: PaymentOutcome) -> None:
-        """An admin delivered a paid order by hand: credentials go out as a new message."""
-        if outcome.delivery is None:
-            return
-        order = outcome.order
-        ui = await self.ui.for_user(order.user_id)
-        text, markup = order_screens.delivery_message(
-            ui, order, outcome.delivery, outcome.subscription
+    async def _retire_order_buttons(self, order: Order) -> None:
+        if order.bot_message_id:
+            with contextlib.suppress(TelegramBadRequest, TelegramNotFound, TelegramForbiddenError):
+                await self.bot.edit_message_reply_markup(
+                    chat_id=order.user_id, message_id=order.bot_message_id, reply_markup=None
+                )
+
+    # ------------------------------------------------------------------ receipts
+
+    def _receipt_caption(self, aui: UI, order: Order, receipt: Receipt) -> str:
+        product = f"{aui.pick(order.product_name)} · {aui.duration(order.product.duration_days)}"
+        card = order.card_snapshot or {}
+        number = str(card.get("number", ""))
+        return aui.t(
+            "admin.receipt_new",
+            order_id=order.public_id,
+            product=escape(product),
+            total=aui.money(order.total_tiyin),
+            card=f"•••• {number[-4:]}" if number else "—",
+            user=user_label(order.user),
+            time=aui.when(receipt.created_at),
         )
-        await self.deliver(order.user_id, text, markup, protect_content=True)
+
+    def review_markup(self, aui: UI, order_id: int) -> InlineKeyboardMarkup:
+        return kb(
+            [
+                [
+                    aui.btn(
+                        aui.t("admin.approve_btn"),
+                        Rcp(id=order_id, a="ok"),
+                        icon="status.ok",
+                        style="success",
+                    ),
+                    aui.btn(
+                        aui.t("admin.reject_btn"),
+                        Rcp(id=order_id, a="no"),
+                        icon="status.fail",
+                        style="danger",
+                    ),
+                ]
+            ]
+        )
+
+    def reason_markup(self, aui: UI, order_id: int) -> InlineKeyboardMarkup:
+        rows: Rows = [
+            [aui.btn(aui.t(f"admin.reject_reason.{key}"), Rcp(id=order_id, a="r", n=i))]
+            for i, key in enumerate(REJECT_REASONS)
+        ]
+        rows.append([aui.btn(aui.t("admin.reject_custom"), Rcp(id=order_id, a="c"))])
+        rows.append([aui.back(Rcp(id=order_id, a="bk"))])
+        return kb(rows)
+
+    async def on_receipt(self, order: Order, receipt: Receipt) -> None:
+        """Every admin (role admin or higher) gets the receipt with Approve / Reject."""
+        file_id = receipt.file_id
+        upload: BufferedInputFile | None = None
+        if file_id is None and receipt.file_path:
+            data, _ = await self.s.receipts.read(receipt.file_path)
+            upload = BufferedInputFile(data, filename=receipt.file_name or "receipt")
+        sent: list[list[int]] = []
+        for admin_id in await self.s.accounts.admin_ids(AdminRole.ADMIN):
+            aui = await self.ui.for_user(admin_id)
+            caption = self._receipt_caption(aui, order, receipt)
+            markup = self.review_markup(aui, order.id)
+            media = file_id or upload
+            message: Message | None
+            if media is None:
+                message = await self.deliver(admin_id, caption, markup)
+            else:
+                message = await self._send_media(admin_id, media, receipt.kind, caption, markup)
+            if message is None:
+                continue
+            sent.append([admin_id, message.message_id, 1 if media is not None else 0])
+            if file_id is None and message is not None:
+                file_id = _file_id_of(message)
+                if file_id:
+                    upload = None
+        await self.s.checkout.update_receipt(receipt.id, file_id=file_id, admin_messages=sent)
+
+    async def _send_media(
+        self,
+        chat_id: int,
+        media: str | BufferedInputFile,
+        kind: str,
+        caption: str,
+        markup: InlineKeyboardMarkup,
+    ) -> Message | None:
+        try:
+            if kind == "photo":
+                return await self.bot.send_photo(
+                    chat_id, media, caption=caption, reply_markup=markup
+                )
+            return await self.bot.send_document(
+                chat_id, media, caption=caption, reply_markup=markup
+            )
+        except TelegramForbiddenError:
+            return None
+        except (TelegramBadRequest, TelegramNotFound) as exc:
+            log.warning("notify.receipt_failed", chat_id=chat_id, error=exc.message)
+            # The file could not be sent (e.g. an odd format): the text still goes out.
+            return await self.deliver(chat_id, caption, markup)
+
+    async def on_receipt_reviewed(self, result: ReviewResult) -> None:
+        """Update every admin's copy so nobody acts twice; tell the customer if rejected."""
+        order, receipt = result.order, result.receipt
+        if receipt is None:
+            return
+        reviewer = await self.admin_name(result.reviewer_id)
+        approved = receipt.status is ReceiptStatus.APPROVED
+        for entry in receipt.admin_messages:
+            chat_id, message_id = int(entry[0]), int(entry[1])
+            is_media = len(entry) > 2 and bool(entry[2])
+            aui = await self.ui.for_user(chat_id)
+            if approved:
+                verdict = aui.t("admin.receipt_approved", admin=reviewer)
+            else:
+                verdict = aui.t(
+                    "admin.receipt_rejected",
+                    admin=reviewer,
+                    reason=escape(receipt.reject_reason or "—"),
+                )
+            text = f"{self._receipt_caption(aui, order, receipt)}\n\n{verdict}"
+            with contextlib.suppress(TelegramBadRequest, TelegramNotFound, TelegramForbiddenError):
+                if is_media:
+                    await self.bot.edit_message_caption(
+                        chat_id=chat_id, message_id=message_id, caption=text, reply_markup=None
+                    )
+                else:
+                    await self.bot.edit_message_text(
+                        text=text, chat_id=chat_id, message_id=message_id, reply_markup=None
+                    )
+        if not approved and result.handled:
+            await self.to_user(order.user_id, lambda ui: order_screens.payment_rejected(ui, order))
+
+    async def on_receipt_reminder(self, receipt: Receipt) -> None:
+        order = receipt.order
+        settings = await self.s.container.runtime.get()
+        sent: list[list[int]] = []
+        for admin_id in await self.s.accounts.admin_ids(AdminRole.ADMIN):
+            aui = await self.ui.for_user(admin_id)
+            text = aui.t(
+                "admin.receipt_reminder",
+                order_id=order.public_id,
+                minutes=settings.receipt_reminder_minutes,
+                total=aui.money(order.total_tiyin),
+            )
+            message = await self.deliver(admin_id, text, self.review_markup(aui, order.id))
+            if message is not None:
+                sent.append([admin_id, message.message_id, 0])
+        await self.s.checkout.update_receipt(receipt.id, admin_messages=sent)
+
+    async def admin_name(self, admin_id: int | None) -> str:
+        if admin_id is None:
+            return "—"
+        async with self.s.container.uow() as uow:
+            user = await uow.users.get(admin_id)
+        return escape(user.display_name) if user else str(admin_id)
+
+    # ------------------------------------------------------------------ fulfilment
+
+    async def on_delivered(
+        self, order: Order, delivery: Delivery, subscription: Subscription | None
+    ) -> None:
+        """FulfilmentListener: the code / credentials as a new, protected message."""
+        await self.to_user(
+            order.user_id,
+            lambda ui: order_screens.delivery_message(ui, order, delivery, subscription),
+            protect_content=True,
+        )
+
+    async def on_attention(
+        self, order: Order, reason: str, detail: str | None, *, first: bool
+    ) -> None:
+        """FulfilmentListener: calm word to the customer, the facts to admins."""
+        if first:
+            await self.to_user(order.user_id, lambda ui: order_screens.preparing_notice(ui, order))
+        async with self.s.container.uow() as uow:
+            fresh = await uow.orders.get(order.id)
+        if fresh is not None:
+            order = fresh
+
+        def build(aui: UI) -> tuple[str, Markup]:
+            text = aui.t(
+                "admin.attention",
+                order_id=order.public_id,
+                product=escape(aui.pick(order.product_name)),
+                total=aui.money(order.total_tiyin),
+                user=user_label(order.user),
+                reason=aui.t(f"admin.attention_reason.{reason}")
+                if aui.tr.has(f"admin.attention_reason.{reason}", aui.lang)
+                else escape(reason),
+                detail=escape(detail or "—")[:300],
+            )
+            rows: Rows = []
+            if order.product.delivery_type is not DeliveryType.MANUAL:
+                rows.append(
+                    [aui.btn(aui.t("admin.retry_btn"), Ful(id=order.id, a="rt"), style="primary")]
+                )
+            rows.append(
+                [
+                    aui.btn(
+                        aui.t("admin.deliver_btn"),
+                        Ful(id=order.id, a="dm"),
+                        icon="status.gift",
+                        style="success",
+                    ),
+                    aui.btn(aui.t("admin.refund_btn"), Ful(id=order.id, a="rd"), style="danger"),
+                ]
+            )
+            return text, kb(rows)
+
+        await self.to_admins(build, minimum=AdminRole.ADMIN)
+
+    async def on_refunded(self, order: Order) -> None:
+        await self.to_user(order.user_id, lambda ui: order_screens.refunded_notice(ui, order))
+
+    async def on_low_balance(self, amount: str, currency: str, threshold: float) -> None:
+        if not await self.once("bitrefill-low-balance", 6 * 3600):
+            return
+        await self.to_admins(
+            lambda a: (
+                a.t(
+                    "admin.bitrefill_low_balance",
+                    balance=f"{amount} {currency}",
+                    threshold=f"{threshold:g} {currency}",
+                ),
+                None,
+            ),
+            minimum=AdminRole.SUPER_ADMIN,
+        )
 
     async def on_registered(self, result: RegistrationResult, points: int) -> None:
         if not (result.referrer_awarded and result.referrer_id):

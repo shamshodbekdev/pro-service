@@ -6,8 +6,9 @@ import {
   Banknote,
   ChevronRight,
   Clock,
-  FlaskConical,
+  FileCheck2,
   MessageCircle,
+  Wallet,
   PackageX,
   Receipt,
   Star,
@@ -51,6 +52,22 @@ export function DashboardPage() {
   const d = q.data;
   const attention = [
     {
+      to: "/admin/payments",
+      search: {},
+      icon: FileCheck2,
+      n: d.pending_review,
+      key: "review",
+      tone: "danger" as const,
+    },
+    {
+      to: "/admin/orders",
+      search: { status: "needs_attention" },
+      icon: AlertTriangle,
+      n: d.needs_attention,
+      key: "needs_attention",
+      tone: "danger" as const,
+    },
+    {
       to: "/admin/orders",
       search: { status: "paid" },
       icon: PackageX,
@@ -76,7 +93,7 @@ export function DashboardPage() {
     },
     {
       to: "/admin/orders",
-      search: { status: "pending" },
+      search: { status: "awaiting_payment" },
       icon: Clock,
       n: d.pending_orders,
       key: "pending",
@@ -86,17 +103,7 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      <AdminHeader
-        title={t("admin.nav.dashboard")}
-        subtitle={t("admin.dash.updated")}
-        action={
-          d.test_mode && (
-            <Badge tone="warning" icon={FlaskConical}>
-              {t("common.test_mode")}
-            </Badge>
-          )
-        }
-      />
+      <AdminHeader title={t("admin.nav.dashboard")} subtitle={t("admin.dash.updated")} />
 
       <div className="grid grid-cols-2 gap-2.5 md:grid-cols-4">
         <Stat
@@ -125,6 +132,18 @@ export function DashboardPage() {
           hint={t("admin.dash.week_n", { count: d.users_week })}
         />
       </div>
+
+      {d.bitrefill_balance && (
+        <Link to="/admin/settings" className="block">
+          <Stat
+            icon={Wallet}
+            tone={d.bitrefill_balance.low ? "danger" : "success"}
+            label={t("admin.dash.bitrefill_balance")}
+            value={`${d.bitrefill_balance.amount} ${d.bitrefill_balance.currency}`}
+            hint={d.bitrefill_balance.low ? t("admin.dash.balance_low") : undefined}
+          />
+        </Link>
+      )}
 
       {attention.length > 0 && (
         <section>

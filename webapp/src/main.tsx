@@ -47,7 +47,6 @@ function DeepLink() {
     const routes: Record<string, string> = {
       product: `/product/${value}`,
       order: `/order/${value}`,
-      pay: `/pay/${value}`,
     };
     const target =
       routes[kind ?? ""] ??

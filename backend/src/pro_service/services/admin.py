@@ -26,6 +26,7 @@ from pro_service.db.models import (
     Admin,
     AuditLog,
     Banner,
+    BitrefillPurchase,
     Broadcast,
     Category,
     EmojiEntry,
@@ -33,29 +34,30 @@ from pro_service.db.models import (
     Payment,
     Product,
     PromoCode,
+    Receipt,
     Review,
     StockItem,
     SupportTicket,
     User,
 )
 from pro_service.db.uow import UnitOfWork, UowFactory
-from pro_service.delivery.base import Delivery
 from pro_service.domain.enums import (
+    PAID_STATUSES,
     AdminRole,
     BroadcastAudience,
     BroadcastStatus,
+    DeliveryType,
     OrderStatus,
-    PaymentStatus,
     PromoKind,
+    ReceiptStatus,
     ReviewStatus,
     StockStatus,
-    SubscriptionStatus,
     TicketStatus,
 )
 from pro_service.services.catalog import Page
-from pro_service.services.checkout import CheckoutService, PaymentOutcome
+from pro_service.services.checkout import CheckoutService
 
-PAID = (OrderStatus.PAID, OrderStatus.DELIVERED)
+PAID = PAID_STATUSES
 
 
 # --------------------------------------------------------------------------- results
@@ -100,6 +102,9 @@ class Dashboard:
     orders_month: int
     pending_orders: int
     manual_delivery: int
+    pending_review: int
+    needs_attention: int
+    delivering: int
     open_tickets: int
     pending_reviews: int
     days: list[DayPoint]
@@ -141,6 +146,14 @@ class ProductChanges:
     low_stock_threshold: int | None = None
     custom_emoji_id: str | None = None
     emoji: str | None = None
+    delivery_type: DeliveryType | None = None
+    # Bitrefill link: send all of them together (an empty product id unlinks).
+    bitrefill_product_id: str | None = None
+    bitrefill_package_id: str | None = None
+    bitrefill_value: str | None = None
+    bitrefill_name: str | None = None
+    bitrefill_cost: str | None = None
+    bitrefill_currency: str | None = None
 
     def apply(self, product: Product) -> dict[str, Any]:
         changed: dict[str, Any] = {}
@@ -172,6 +185,29 @@ class ProductChanges:
             if product.custom_emoji_id != value:
                 product.custom_emoji_id = value
                 changed["custom_emoji_id"] = value
+        if self.bitrefill_product_id is not None:
+            linked = self.bitrefill_product_id.strip() or None
+            link = {
+                "bitrefill_product_id": linked,
+                "bitrefill_package_id": (self.bitrefill_package_id or "").strip() or None,
+                "bitrefill_value": (self.bitrefill_value or "").strip() or None,
+                "bitrefill_name": (self.bitrefill_name or "").strip()[:160] or None,
+                "bitrefill_cost": (self.bitrefill_cost or "").strip()[:32] or None,
+                "bitrefill_currency": (self.bitrefill_currency or "").strip()[:8] or None,
+            }
+            if linked is None:
+                link = dict.fromkeys(link)
+            elif not (link["bitrefill_package_id"] or link["bitrefill_value"]):
+                raise ValidationError("bitrefill_package_required")
+            for attr, value in link.items():
+                if getattr(product, attr) != value:
+                    setattr(product, attr, value)
+                    changed[attr] = value
+        if self.delivery_type is not None and product.delivery_type is not self.delivery_type:
+            product.delivery_type = self.delivery_type
+            changed["delivery_type"] = self.delivery_type.value
+        if product.delivery_type is DeliveryType.BITREFILL and not product.bitrefill_product_id:
+            raise ValidationError("bitrefill_not_linked")
         return changed
 
 
@@ -205,11 +241,6 @@ class BroadcastInput:
     audience: BroadcastAudience = BroadcastAudience.ALL
     language: str | None = None
     buttons: list[dict[str, str]] = field(default_factory=list)
-
-
-@dataclass(slots=True)
-class ManualDelivery:
-    outcome: PaymentOutcome
 
 
 # --------------------------------------------------------------------------- service
@@ -267,8 +298,11 @@ class AdminService:
             pending = (
                 await s.execute(
                     select(
-                        func.count().filter(Order.status == OrderStatus.PENDING),
+                        func.count().filter(Order.status == OrderStatus.AWAITING_PAYMENT),
                         func.count().filter(Order.status == OrderStatus.PAID),
+                        func.count().filter(Order.status == OrderStatus.PENDING_REVIEW),
+                        func.count().filter(Order.status == OrderStatus.NEEDS_ATTENTION),
+                        func.count().filter(Order.status == OrderStatus.DELIVERING),
                     ).select_from(Order)
                 )
             ).one()
@@ -348,6 +382,9 @@ class AdminService:
             revenue_month=int(totals[5]),
             pending_orders=pending[0],
             manual_delivery=pending[1],
+            pending_review=pending[2],
+            needs_attention=pending[3],
+            delivering=pending[4],
             open_tickets=open_tickets,
             pending_reviews=pending_reviews,
             days=series,
@@ -406,6 +443,90 @@ class AdminService:
             )
         return Page(list(items), total, page, per_page)
 
+    async def payments(
+        self,
+        *,
+        status: str = "pending",
+        query: str | None = None,
+        page: int = 1,
+        per_page: int = 20,
+    ) -> Page[Receipt]:
+        """Receipts: the review queue (``pending``, oldest first) or the history."""
+        page = max(1, page)
+        conditions: list[Any] = []
+        order_by: Any = Receipt.id.desc()
+        if status == "pending":
+            conditions.append(Receipt.status == ReceiptStatus.PENDING)
+            order_by = Receipt.id.asc()
+        elif status in ("approved", "rejected"):
+            conditions.append(Receipt.status == ReceiptStatus(status))
+        else:
+            conditions.append(Receipt.status != ReceiptStatus.PENDING)
+        if query:
+            q = query.strip().upper().removeprefix("BOT-").removeprefix("#")
+            if q.isdigit():
+                conditions.append(or_(Receipt.order_id == int(q), Receipt.user_id == int(q)))
+        async with self.uow() as uow:
+            s = uow.session
+            total = (
+                await s.execute(select(func.count()).select_from(Receipt).where(*conditions))
+            ).scalar_one()
+            items = (
+                (
+                    await s.execute(
+                        select(Receipt)
+                        .where(*conditions)
+                        .order_by(order_by)
+                        .limit(per_page)
+                        .offset((page - 1) * per_page)
+                    )
+                )
+                .unique()
+                .scalars()
+                .all()
+            )
+        return Page(list(items), total, page, per_page)
+
+    async def counters(self) -> dict[str, int]:
+        """Badge numbers for the admin menu."""
+        async with self.uow() as uow:
+            s = uow.session
+            row = (
+                await s.execute(
+                    select(
+                        func.count().filter(Order.status == OrderStatus.PENDING_REVIEW),
+                        func.count().filter(Order.status == OrderStatus.NEEDS_ATTENTION),
+                        func.count().filter(Order.status == OrderStatus.PAID),
+                    ).select_from(Order)
+                )
+            ).one()
+            tickets = (
+                await s.execute(
+                    select(func.count())
+                    .select_from(SupportTicket)
+                    .where(SupportTicket.status == TicketStatus.OPEN)
+                )
+            ).scalar_one()
+        return {
+            "pending_review": int(row[0]),
+            "needs_attention": int(row[1]),
+            "manual_delivery": int(row[2]),
+            "open_tickets": int(tickets),
+        }
+
+    async def order_extras(self, order_id: int) -> tuple[list[Receipt], BitrefillPurchase | None]:
+        async with self.uow() as uow:
+            receipts = list(await uow.receipts.for_order(order_id))
+            purchase = await uow.purchases.for_order(order_id)
+        return receipts, purchase
+
+    async def order_brief(self, order_id: int) -> Order:
+        async with self.uow() as uow:
+            order = await uow.orders.get(order_id)
+        if order is None:
+            raise NotFoundError()
+        return order
+
     async def order(self, order_id: int) -> tuple[Order, list[Payment]]:
         async with self.uow() as uow:
             order = await uow.orders.get(order_id)
@@ -425,7 +546,7 @@ class AdminService:
     async def cancel_order(self, order_id: int, *, admin_id: int) -> Order:
         async with self.uow() as uow:
             order = await self._locked(uow, order_id)
-            if order.status is not OrderStatus.PENDING:
+            if order.status not in (OrderStatus.AWAITING_PAYMENT, OrderStatus.REJECTED):
                 raise ConflictError("order_not_payable")
             order.status = OrderStatus.CANCELLED
             order.cancelled_at = self.clock()
@@ -433,69 +554,6 @@ class AdminService:
             uow.audit.record(admin_id, "order.cancel", "order", order.id)
             await uow.commit()
         return order
-
-    async def refund_order(self, order_id: int, *, admin_id: int, note: str | None) -> Order:
-        """Record a refund made outside the bot (stage 1 has no provider refunds)."""
-        async with self.uow() as uow:
-            order = await self._locked(uow, order_id)
-            if order.status not in PAID:
-                raise ConflictError("order_not_refundable")
-            now = self.clock()
-            order.status = OrderStatus.REFUNDED
-            order.refunded_at = now
-            if note:
-                order.admin_note = note
-            sub = await uow.subscriptions.by_order(order.id)
-            if sub is not None and sub.status is SubscriptionStatus.ACTIVE:
-                sub.status = SubscriptionStatus.CANCELLED
-                sub.auto_renew = False
-            payment = await uow.payments.latest_for_order(order.id)
-            if payment is not None and payment.status is PaymentStatus.SUCCEEDED:
-                payment.status = PaymentStatus.REFUNDED
-            uow.audit.record(admin_id, "order.refund", "order", order.id, {"note": note})
-            await uow.commit()
-        return order
-
-    async def deliver_manually(
-        self, order_id: int, credentials: str, *, admin_id: int
-    ) -> PaymentOutcome:
-        """Deliver a paid order whose stock ran out, with credentials typed by an admin."""
-        credentials = credentials.strip()
-        if not credentials:
-            raise ValidationError()
-        now = self.clock()
-        async with self.uow() as uow:
-            order = await self._locked(uow, order_id)
-            if order.status is not OrderStatus.PAID:
-                raise ConflictError("order_not_deliverable")
-            product = await uow.products.get(order.product_id)
-            assert product is not None
-            payload = self.box.encrypt(credentials)
-            digest = hashlib.sha256(credentials.encode()).hexdigest()
-            item = await uow.stock.reserved_for(order.id)
-            if item is None:
-                item = StockItem(product_id=product.id, order_id=order.id)
-                uow.stock.add(item)
-            item.payload_enc, item.payload_hash = payload, digest
-            item.status, item.added_by, item.sold_at = StockStatus.SOLD, admin_id, now
-            await uow.flush()
-            order.status = OrderStatus.DELIVERED
-            order.delivered_at = now
-            sub = await uow.subscriptions.by_order(order.id)
-            if sub is None:
-                sub = await self.checkout._subscribe(uow, order, product, now)
-            payment = await uow.payments.latest_for_order(order.id)
-            assert payment is not None
-            uow.audit.record(admin_id, "order.deliver", "order", order.id)
-            await uow.commit()
-            order.product = product
-            test_mode = self.checkout.payments.by_name(payment.provider).is_test
-        return PaymentOutcome(
-            order=order,
-            payment=payment,
-            delivery=Delivery(credentials, item.id, test_mode),
-            subscription=sub,
-        )
 
     async def set_note(self, order_id: int, note: str, *, admin_id: int) -> Order:
         async with self.uow() as uow:

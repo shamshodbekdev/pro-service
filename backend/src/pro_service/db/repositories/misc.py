@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert
 
 from pro_service.db.models import Admin, AuditLog, EmojiEntry, Setting
@@ -33,6 +33,9 @@ class SettingsRepository(Repository[Setting]):
             set_={"value": stmt.excluded.value, "updated_by": updated_by},
         )
         await self.session.execute(stmt)
+
+    async def remove(self, key: str) -> None:
+        await self.session.execute(delete(Setting).where(Setting.key == key))
 
 
 class EmojiRepository(Repository[EmojiEntry]):

@@ -36,8 +36,8 @@ migrate: ## Apply database migrations
 migration: ## Create a migration: make migration m="add foo"
 	$(UV) alembic revision --autogenerate -m "$(m)"
 
-seed: ## Seed demo catalog and stock (idempotent)
-	$(UV) pro-service seed
+seed: ## Seed the starter catalog plus fake stock for development (idempotent)
+	$(UV) pro-service seed --demo-stock
 
 bot: ## Run the bot (polling in development)
 	$(UV) python -m pro_service.bot

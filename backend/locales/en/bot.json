@@ -89,8 +89,6 @@
     "total": "<b>Total: {total}</b>",
     "autorenew": "🔁 Auto-renew is on",
     "renewal": "🔁 Subscription renewal",
-    "choose_method": "Choose a payment method 👇",
-    "valid_for": "{icon} The link is valid for <b>{minutes} minutes</b> (until {until}). After that, choose the product again.",
     "promo_btn": "Promo code",
     "promo_remove": "Remove promo code",
     "promo_prompt": "🎟 Enter your promo code:",
@@ -107,33 +105,46 @@
     "leave_review": "Leave a review",
     "buy_again": "Buy again",
     "status": {
-      "pending": "⏳ Awaiting payment",
+      "awaiting_payment": "⏳ Awaiting payment",
+      "pending_review": "🧾 Receipt under review",
       "paid": "💳 Paid",
+      "delivering": "📦 Being prepared",
       "delivered": "✅ Delivered",
+      "rejected": "⚠️ Receipt rejected",
       "expired": "⌛️ Expired",
       "cancelled": "❌ Cancelled",
+      "needs_attention": "📦 Being prepared",
       "refunded": "↩️ Refunded"
     },
-    "pay_btn": "Go to payment",
-    "choose_again_btn": "Choose again"
+    "choose_again_btn": "Choose again",
+    "view_btn": "View order",
+    "review_hint": "An admin is checking the receipt — usually a few minutes.",
+    "refunded_notice": "↩️ <b>Order {order_id}</b>: {total} has been refunded.\nQuestions? Use «Contact admin»."
   },
   "pay": {
-    "title": "{icon} <b>TEST MODE</b> · {method}\n\nOrder: <b>{order_id}</b>\nAmount: <b>{total}</b>\n\nThis is a test payment — no real money is charged.",
-    "open_page": "Open payment page",
-    "confirm": "Confirm payment (test)",
-    "cancel": "Cancel payment",
-    "cancelled": "Payment cancelled. You can choose another method.",
-    "success": "✅ <b>Payment received!</b>\nOrder {order_id} — {total}",
-    "manual": "✅ Payment received. An admin will deliver your product shortly."
+    "amount": "💵 Amount to pay: <b>{amount}</b>",
+    "card_title": "{icon} <b>Card</b> {label}",
+    "card_holder": "👤 {name}",
+    "deadline": "{icon} You have <b>{minutes} min</b> to pay and send the receipt (until {until}).",
+    "rejected": "{icon} <b>The previous receipt was rejected:</b> {reason}\nPlease send the correct receipt.",
+    "send_receipt_btn": "📎 Send receipt",
+    "send_new_receipt_btn": "Send a new receipt",
+    "receipt_prompt": "{icon} Send the payment receipt for <b>{order_id}</b> — a photo (screenshot) or a PDF.\nAmount: <b>{amount}</b>",
+    "receipt_expected": "Please send the receipt as a photo or a PDF file.",
+    "receipt_received": "{icon} <b>Receipt received, an admin is checking it.</b>\nOrder: <b>{order_id}</b>\nWe'll let you know as soon as it's confirmed.",
+    "rejected_notice": "{icon} <b>Order {order_id}: receipt rejected.</b>\nReason: {reason}\n\nSend the correct receipt by {until} or cancel the order.",
+    "success": "{icon} <b>Payment confirmed!</b>\nOrder {order_id} — {total}",
+    "preparing": "{icon} Your order is being prepared and will be delivered shortly."
   },
   "delivery": {
     "title": "{icon} <b>Order {order_id} delivered!</b>\n<b>{name}</b>",
     "creds": "🔑 <b>Login details:</b>\n<code>{creds}</code>",
     "valid_until": "📅 Valid until: <b>{date}</b>",
-    "test_note": "🧪 <i>Test mode: these credentials are not real.</i>",
     "tip": "Never share these details. Questions? Use «Contact admin».",
     "review_btn": "Leave a review",
-    "subs_btn": "My subscriptions"
+    "subs_btn": "My subscriptions",
+    "preparing": "{icon} <b>Order {order_id}</b> is being prepared and will be delivered shortly. Thanks for waiting!",
+    "preparing_short": "📦 Your order is being prepared and will be delivered shortly."
   },
   "history": {
     "title": "🧾 <b>Purchase history</b> · {count}",

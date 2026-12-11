@@ -11,9 +11,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from pro_service.core.config import PaymentMode
 from pro_service.db.uow import UowFactory
-from pro_service.domain.enums import PaymentMethod
 
 I18n = dict[str, str]
 
@@ -60,13 +58,22 @@ class RuntimeSettings(BaseModel):
     reviews_channel_url: str = ""
     post_reviews_to_channel: bool = False
     channel_check_enabled: bool = False
-    order_expiry_minutes: int = 15
+    # Manual card payments (ADR-0015)
+    order_expiry_minutes: int = Field(default=30, ge=5, le=24 * 60)  # time to pay and send
+    receipt_reminder_minutes: int = Field(default=10, ge=1, le=24 * 60)
+    card_rotation: bool = False  # False: always the primary card; True: rotate active cards
+    payment_instructions: I18n = Field(
+        default_factory=lambda: _i18n(
+            "Aynan shu summani kartaga o'tkazing, so'ng to'lov chekining skrinshotini yuboring.",
+            "Переведите ровно эту сумму на карту, затем отправьте скриншот чека.",
+            "Transfer exactly this amount to the card, then send a screenshot of the receipt.",
+        )
+    )
+    # Bitrefill (ADR-0016)
+    bitrefill_low_balance: float = Field(default=20.0, ge=0)  # in the account currency
+    usd_uzs_rate: int = Field(default=0, ge=0)  # so'm per 1 USD; 0 = margin not shown
     referral_points_registration: int = 1
     referral_points_purchase: int = 100
-    payment_mode: PaymentMode = PaymentMode.DEMO
-    payment_methods: list[PaymentMethod] = Field(
-        default_factory=lambda: [PaymentMethod.PAYME, PaymentMethod.CLICK]
-    )
     custom_emoji_enabled: bool = True
     low_stock_alerts: bool = True
     maintenance_mode: bool = False

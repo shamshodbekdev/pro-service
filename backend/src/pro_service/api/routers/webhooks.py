@@ -1,10 +1,11 @@
 """Payment provider callbacks: Stage 2.
 
 The handlers exist so the URLs can be registered with the providers ahead of time.
-In demo mode they answer 503. Stage 2 implements the Payme Merchant API (JSON-RPC)
-and Click SHOP API (prepare/complete), verifies signatures, builds a
-``PaymentEvent`` and calls ``CheckoutService.handle_payment_event``, which is
-idempotent per provider transaction id.
+Until then they answer 503: payments are manual card transfers (ADR-0015).
+Stage 2 implements the Payme Merchant API (JSON-RPC) and Click SHOP API
+(prepare/complete), verifies signatures and marks the order paid
+through the same internal flow as an approved receipt, idempotent per provider
+transaction id.
 """
 
 from __future__ import annotations

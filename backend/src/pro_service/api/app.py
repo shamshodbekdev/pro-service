@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import time
 import uuid
@@ -39,7 +40,8 @@ def create_app(
         svc = services or Services.build(Container.build(settings, app_name="api"))
         tg = bot or create_bot(settings)
         notifier = Notifier(tg, svc)
-        svc.checkout.post_payment_hooks.append(notifier.on_payment)
+        svc.checkout.post_payment_hooks.insert(0, notifier.on_payment)
+        svc.fulfillment.listeners.append(notifier)
         install_emoji_fallback(svc, notifier)
         app.state.services = svc
         app.state.notifier = notifier
@@ -51,6 +53,9 @@ def create_app(
         try:
             yield
         finally:
+            # Let a Bitrefill purchase that is under way store its answer.
+            with contextlib.suppress(TimeoutError):
+                await asyncio.wait_for(svc.fulfillment.wait_idle(), 15)
             if bot is None:
                 await tg.session.close()
             if own:

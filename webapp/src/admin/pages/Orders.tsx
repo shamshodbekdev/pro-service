@@ -1,6 +1,15 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Ban, PackageCheck, Receipt, RotateCcw, Search, StickyNote } from "lucide-react";
+import {
+  Ban,
+  PackageCheck,
+  Receipt,
+  RefreshCw,
+  RotateCcw,
+  Search,
+  StickyNote,
+  TriangleAlert,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -11,11 +20,26 @@ import { useApiError } from "@/hooks/useApiError";
 import { useFormat } from "@/hooks/useFormat";
 import { confirm } from "@/lib/telegram";
 
+import { ApiError } from "@/lib/api";
+
 import { adminApi, adminKeys, type AdminOrder } from "../api";
 import { AdminHeader, Field, OrderStatusBadge, Pager, Segmented, TextArea } from "../common";
 import { hasRole, useAdminRole, usePick } from "../hooks";
+import { ReceiptList } from "./Payments";
 
-const STATUSES = ["", "paid", "pending", "delivered", "refunded", "cancelled", "expired"] as const;
+const STATUSES = [
+  "",
+  "pending_review",
+  "needs_attention",
+  "paid",
+  "delivering",
+  "delivered",
+  "awaiting_payment",
+  "rejected",
+  "refunded",
+  "cancelled",
+  "expired",
+] as const;
 
 export interface OrdersSearch {
   status?: string;
@@ -158,6 +182,18 @@ export function OrderDetailPage({ orderId }: { orderId: number }) {
     onSuccess: done,
     onError,
   });
+  const retry = useMutation({
+    mutationFn: (force: boolean) => adminApi.retryDelivery(orderId, force),
+    onSuccess: done,
+    onError: async (e, force) => {
+      // Bitrefill may already have the purchase: re-buy only after an explicit confirmation.
+      if (!force && e instanceof ApiError && e.code === "purchase_uncertain") {
+        if (await confirm(t("admin.orders.retry_force_confirm"))) retry.mutate(true);
+        return;
+      }
+      onError(e);
+    },
+  });
 
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   if (q.isPending) return <ListSkeleton rows={3} />;
@@ -180,6 +216,27 @@ export function OrderDetailPage({ orderId }: { orderId: number }) {
           </p>
         </div>
       </Card>
+      {o.status === "needs_attention" && (
+        <Card className="flex gap-3 border-warning/40">
+          <TriangleAlert className="size-5 shrink-0 text-warning" />
+          <div className="text-sm">
+            <p className="font-semibold">{t("admin.orders.attention")}</p>
+            <p className="text-muted">
+              {o.attention_reason
+                ? t(`admin.attention_reason.${o.attention_reason}`, {
+                    defaultValue: o.attention_reason,
+                  })
+                : "—"}
+            </p>
+          </div>
+        </Card>
+      )}
+      {o.reject_reason && o.status === "rejected" && (
+        <Card className="text-sm">
+          <p className="font-semibold">{t("admin.payments.reject_reason")}</p>
+          <p className="text-muted">{o.reject_reason}</p>
+        </Card>
+      )}
       <Card>
         <Row
           label={t("admin.orders.customer")}
@@ -203,7 +260,18 @@ export function OrderDetailPage({ orderId }: { orderId: number }) {
           <Row label={t("admin.orders.discount")} value={`− ${f.money(o.discount)}`} />
         )}
         <Row label={t("admin.orders.total")} value={f.money(o.total)} strong />
-        <Row label={t("admin.orders.method")} value={o.payment_method ?? "—"} />
+        <Row
+          label={t("admin.orders.method")}
+          value={
+            o.payment_method === "card" && o.card_last4
+              ? `${t("admin.payments.card")} ··${o.card_last4}`
+              : (o.payment_method ?? "—")
+          }
+        />
+        <Row
+          label={t("admin.products.delivery_type")}
+          value={t(`admin.delivery.${o.delivery_type}`)}
+        />
         {o.paid_at && <Row label={t("admin.orders.paid_at")} value={f.dateTime(o.paid_at)} />}
         {o.delivered_at && (
           <Row label={t("admin.orders.delivered_at")} value={f.dateTime(o.delivered_at)} />
@@ -224,6 +292,21 @@ export function OrderDetailPage({ orderId }: { orderId: number }) {
           ))}
         </Card>
       )}
+      {o.receipts.length > 0 && <ReceiptList receipts={o.receipts} />}
+      {o.purchase && (
+        <Card>
+          <p className="mb-2 text-sm font-semibold">Bitrefill</p>
+          <Row label={t("admin.orders.purchase_status")} value={o.purchase.status} />
+          <Row label="Invoice" value={o.purchase.invoice_id ?? "—"} />
+          {o.purchase.invoice_status && (
+            <Row label={t("admin.orders.invoice_status")} value={o.purchase.invoice_status} />
+          )}
+          <Row label={t("admin.orders.attempts")} value={o.purchase.attempts} />
+          {o.purchase.last_error && (
+            <p className="mt-2 text-xs break-words text-muted">{o.purchase.last_error}</p>
+          )}
+        </Card>
+      )}
       {o.admin_note && (
         <Card>
           <p className="mb-1 text-sm font-semibold">{t("admin.orders.note")}</p>
@@ -232,12 +315,23 @@ export function OrderDetailPage({ orderId }: { orderId: number }) {
       )}
 
       <div className="grid gap-2 sm:grid-cols-2">
-        {canAct && o.status === "paid" && (
+        {canAct && o.status === "needs_attention" && o.delivery_type !== "manual" && (
+          <Button
+            variant="primary"
+            icon={RefreshCw}
+            block
+            loading={retry.isPending}
+            onClick={() => retry.mutate(false)}
+          >
+            {t("admin.orders.retry")}
+          </Button>
+        )}
+        {canAct && (o.status === "paid" || o.status === "needs_attention") && (
           <Button variant="success" icon={PackageCheck} block onClick={() => setSheet("deliver")}>
             {t("admin.orders.deliver")}
           </Button>
         )}
-        {canAct && o.status === "pending" && (
+        {canAct && (o.status === "awaiting_payment" || o.status === "rejected") && (
           <Button
             variant="danger"
             icon={Ban}
@@ -250,11 +344,12 @@ export function OrderDetailPage({ orderId }: { orderId: number }) {
             {t("admin.orders.cancel")}
           </Button>
         )}
-        {canAct && (o.status === "paid" || o.status === "delivered") && (
-          <Button variant="danger" icon={RotateCcw} block onClick={() => setSheet("refund")}>
-            {t("admin.orders.refund")}
-          </Button>
-        )}
+        {canAct &&
+          (o.status === "paid" || o.status === "delivered" || o.status === "needs_attention") && (
+            <Button variant="danger" icon={RotateCcw} block onClick={() => setSheet("refund")}>
+              {t("admin.orders.refund")}
+            </Button>
+          )}
         <Button
           variant="secondary"
           icon={StickyNote}

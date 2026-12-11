@@ -11,17 +11,37 @@ from dataclasses import asdict
 from datetime import datetime
 from typing import Any, Literal
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Response
 from pydantic import BaseModel, Field
 
-from pro_service.api.deps import AdminDep, NotifierDep, ServicesDep, SuperAdminDep, SupportDep
+from pro_service.api.deps import (
+    AdminDep,
+    NotifierDep,
+    ServicesDep,
+    SuperAdminDep,
+    SupportDep,
+    rate_limit,
+)
 from pro_service.api.schemas import Model, PageOut, page_out
-from pro_service.core.config import PaymentMode
-from pro_service.core.exceptions import ValidationError
-from pro_service.db.models import Banner, Broadcast, Order, Product, PromoCode, Review, User
+from pro_service.bitrefill.client import ProductInfo
+from pro_service.core.exceptions import ForbiddenError, NotFoundError, ValidationError
+from pro_service.db.models import (
+    Banner,
+    BitrefillPurchase,
+    Broadcast,
+    Order,
+    PaymentCard,
+    Product,
+    PromoCode,
+    Receipt,
+    Review,
+    User,
+)
 from pro_service.domain.enums import (
     AdminRole,
     BroadcastAudience,
+    CardType,
+    DeliveryType,
     MediaType,
     OrderStatus,
     PromoKind,
@@ -35,6 +55,7 @@ from pro_service.services.admin import (
     ProductChanges,
     PromoInput,
 )
+from pro_service.services.cards import CardInput
 from pro_service.services.settings import RuntimeSettings
 
 router = APIRouter(prefix="/v1/admin", tags=["admin"])
@@ -93,6 +114,13 @@ class AdminOrderOut(Model):
     delivered_at: datetime | None
     cancelled_at: datetime | None
     refunded_at: datetime | None
+    expires_at: datetime
+    delivery_type: str
+    attention_reason: str | None
+    reject_reason: str | None
+    reviewed_by: int | None
+    reviewed_at: datetime | None
+    card_last4: str | None
 
 
 def admin_order(o: Order) -> AdminOrderOut:
@@ -116,6 +144,205 @@ def admin_order(o: Order) -> AdminOrderOut:
         delivered_at=o.delivered_at,
         cancelled_at=o.cancelled_at,
         refunded_at=o.refunded_at,
+        expires_at=o.expires_at,
+        delivery_type=o.product.delivery_type.value,
+        attention_reason=o.attention_reason,
+        reject_reason=o.reject_reason,
+        reviewed_by=o.reviewed_by,
+        reviewed_at=o.reviewed_at,
+        card_last4=str((o.card_snapshot or {}).get("number", ""))[-4:] or None,
+    )
+
+
+class ReceiptOut(Model):
+    id: int
+    order_id: int
+    status: str
+    kind: str
+    file_name: str | None
+    mime_type: str | None
+    has_file: bool
+    reviewed_by: int | None
+    reviewed_at: datetime | None
+    reject_reason: str | None
+    created_at: datetime
+
+
+def receipt_out(r: Receipt) -> ReceiptOut:
+    return ReceiptOut(
+        id=r.id,
+        order_id=r.order_id,
+        status=r.status.value,
+        kind=r.kind,
+        file_name=r.file_name,
+        mime_type=r.mime_type,
+        has_file=bool(r.file_path or r.file_id),
+        reviewed_by=r.reviewed_by,
+        reviewed_at=r.reviewed_at,
+        reject_reason=r.reject_reason,
+        created_at=r.created_at,
+    )
+
+
+class PaymentQueueItem(Model):
+    receipt: ReceiptOut
+    order: AdminOrderOut
+
+
+class PurchaseOut(Model):
+    status: str
+    product_id: str
+    package_id: str | None
+    value: str | None
+    invoice_id: str | None
+    invoice_status: str | None
+    attempts: int
+    last_error: str | None
+    created_at: datetime
+    completed_at: datetime | None
+
+
+def purchase_out(p: BitrefillPurchase) -> PurchaseOut:
+    return PurchaseOut(
+        status=p.status.value,
+        product_id=p.product_id,
+        package_id=p.package_id,
+        value=p.value,
+        invoice_id=p.invoice_id,
+        invoice_status=p.invoice_status,
+        attempts=p.attempts,
+        last_error=p.last_error,
+        created_at=p.created_at,
+        completed_at=p.completed_at,
+    )
+
+
+class ReviewDecisionOut(Model):
+    handled: bool
+    reviewer_id: int | None
+    reviewer_name: str | None
+    order: AdminOrderOut
+
+
+class RejectIn(BaseModel):
+    reason: str = Field(min_length=1, max_length=500)
+
+
+class RetryIn(BaseModel):
+    force: bool = False
+
+
+class CardAdminOut(Model):
+    id: int
+    masked: str
+    last4: str
+    holder_name: str
+    card_type: str
+    bank: str
+    is_primary: bool
+    is_active: bool
+    last_used_at: datetime | None
+
+
+def card_admin(c: PaymentCard) -> CardAdminOut:
+    return CardAdminOut(
+        id=c.id,
+        masked=c.masked,
+        last4=c.number[-4:],
+        holder_name=c.holder_name,
+        card_type=c.card_type.value,
+        bank=c.bank,
+        is_primary=c.is_primary,
+        is_active=c.is_active,
+        last_used_at=c.last_used_at,
+    )
+
+
+class CardIn(BaseModel):
+    number: str = Field(min_length=12, max_length=32)
+    holder_name: str = Field(min_length=1, max_length=128)
+    card_type: CardType = CardType.HUMO
+    bank: str = Field(default="", max_length=64)
+    is_primary: bool = False
+    is_active: bool = True
+
+
+class CardNumberOut(Model):
+    number: str
+
+
+class BalanceOut(Model):
+    amount: str
+    currency: str
+    low: bool
+
+
+class BitrefillStatusOut(Model):
+    source: str  # db | env | none
+    masked: str | None
+    updated_at: str | None
+    updated_by: int | None
+    balance: BalanceOut | None
+
+
+class BitrefillKeyIn(BaseModel):
+    key: str = Field(min_length=16, max_length=512)
+
+
+class BitrefillTestOut(Model):
+    ok: bool
+    error: str | None
+    balance: BalanceOut | None
+
+
+class BitrefillPackageOut(Model):
+    id: str
+    value: str
+    price: str | None
+
+
+class BitrefillRangeOut(Model):
+    min: str
+    max: str
+    step: str
+    price_rate: str | None
+
+
+class BitrefillProductOut(Model):
+    id: str
+    name: str
+    country_code: str
+    country_name: str
+    currency: str
+    image: str | None
+    in_stock: bool
+    packages: list[BitrefillPackageOut]
+    range: BitrefillRangeOut | None
+
+
+def bitrefill_product(p: ProductInfo) -> BitrefillProductOut:
+    return BitrefillProductOut(
+        id=p.id,
+        name=p.name,
+        country_code=p.country_code,
+        country_name=p.country_name,
+        currency=p.currency,
+        image=p.image,
+        in_stock=p.in_stock,
+        packages=[
+            BitrefillPackageOut(
+                id=x.id, value=x.value, price=str(x.price) if x.price is not None else None
+            )
+            for x in p.packages
+        ],
+        range=BitrefillRangeOut(
+            min=str(p.range.min),
+            max=str(p.range.max),
+            step=str(p.range.step),
+            price_rate=str(p.range.price_rate) if p.range.price_rate is not None else None,
+        )
+        if p.range
+        else None,
     )
 
 
@@ -132,6 +359,8 @@ class AdminPaymentOut(Model):
 
 class AdminOrderDetail(AdminOrderOut):
     payments: list[AdminPaymentOut]
+    receipts: list[ReceiptOut]
+    purchase: PurchaseOut | None
 
 
 class DayOut(Model):
@@ -169,12 +398,15 @@ class DashboardOut(Model):
     orders_month: int
     pending_orders: int
     manual_delivery: int
+    pending_review: int
+    needs_attention: int
+    delivering: int
     open_tickets: int
     pending_reviews: int
     days: list[DayOut]
     top_products: list[TopProductOut]
     low_stock: list[LowStockOut]
-    test_mode: bool
+    bitrefill_balance: BalanceOut | None
 
 
 class AdminProductOut(Model):
@@ -197,6 +429,13 @@ class AdminProductOut(Model):
     sold_count: int
     stock: int
     low_stock_threshold: int
+    delivery_type: str
+    bitrefill_product_id: str | None
+    bitrefill_package_id: str | None
+    bitrefill_value: str | None
+    bitrefill_name: str | None
+    bitrefill_cost: str | None
+    bitrefill_currency: str | None
 
 
 def admin_product(item: AdminProduct) -> AdminProductOut:
@@ -221,6 +460,13 @@ def admin_product(item: AdminProduct) -> AdminProductOut:
         sold_count=p.sold_count,
         stock=item.stock,
         low_stock_threshold=p.low_stock_threshold,
+        delivery_type=p.delivery_type.value,
+        bitrefill_product_id=p.bitrefill_product_id,
+        bitrefill_package_id=p.bitrefill_package_id,
+        bitrefill_value=p.bitrefill_value,
+        bitrefill_name=p.bitrefill_name,
+        bitrefill_cost=p.bitrefill_cost,
+        bitrefill_currency=p.bitrefill_currency,
     )
 
 
@@ -241,6 +487,13 @@ class ProductIn(BaseModel):
     low_stock_threshold: int | None = Field(default=None, ge=0, le=1000)
     custom_emoji_id: str | None = Field(default=None, max_length=32)
     emoji: str | None = Field(default=None, max_length=16)
+    delivery_type: DeliveryType | None = None
+    bitrefill_product_id: str | None = Field(default=None, max_length=128)
+    bitrefill_package_id: str | None = Field(default=None, max_length=160)
+    bitrefill_value: str | None = Field(default=None, max_length=32, pattern=r"^$|^\d+(\.\d+)?$")
+    bitrefill_name: str | None = Field(default=None, max_length=160)
+    bitrefill_cost: str | None = Field(default=None, max_length=32)
+    bitrefill_currency: str | None = Field(default=None, max_length=8)
 
     def changes(self) -> ProductChanges:
         return ProductChanges(**self.model_dump())
@@ -526,15 +779,24 @@ class AuditOut(Model):
     created_at: datetime
 
 
+# Payment settings only super admins may change (ADR-0015).
+SUPER_ADMIN_SETTINGS = {
+    "order_expiry_minutes",
+    "receipt_reminder_minutes",
+    "card_rotation",
+    "payment_instructions",
+    "bitrefill_low_balance",
+    "usd_uzs_rate",
+}
+
 # Settings the panel may change. Payment mode, secrets and tokens stay in .env.
-EDITABLE_SETTINGS = {
+EDITABLE_SETTINGS = SUPER_ADMIN_SETTINGS | {
     "brand_name",
     "welcome_text",
     "support_text",
     "support_username",
     "reviews_channel_url",
     "post_reviews_to_channel",
-    "order_expiry_minutes",
     "referral_points_registration",
     "referral_points_purchase",
     "custom_emoji_enabled",
@@ -549,9 +811,26 @@ EDITABLE_SETTINGS = {
 @router.get("/dashboard", response_model=DashboardOut)
 async def dashboard(principal: SupportDep, services: ServicesDep) -> DashboardOut:
     d = asdict(await services.admin.dashboard())
+    return DashboardOut.model_validate({**d, "bitrefill_balance": await _balance(services)})
+
+
+async def _balance(services: Any, *, fresh: bool = False) -> BalanceOut | None:
+    balance = await services.bitrefill.balance(fresh=fresh)
+    if balance is None:
+        return None
     runtime = await services.container.runtime.get()
-    test_mode = services.payments.effective_mode(runtime.payment_mode) is PaymentMode.DEMO
-    return DashboardOut.model_validate({**d, "test_mode": test_mode})
+    threshold = runtime.bitrefill_low_balance
+    return BalanceOut(
+        amount=str(balance.amount),
+        currency=balance.currency,
+        low=threshold > 0 and float(balance.amount) < threshold,
+    )
+
+
+@router.get("/counters", response_model=dict[str, int])
+async def counters(principal: SupportDep, services: ServicesDep) -> dict[str, int]:
+    """Badge numbers for the menu (polled by the panel)."""
+    return await services.admin.counters()
 
 
 # --------------------------------------------------------------------------- orders
@@ -573,8 +852,11 @@ async def orders(
 @router.get("/orders/{order_id}", response_model=AdminOrderDetail)
 async def order(order_id: int, principal: SupportDep, services: ServicesDep) -> AdminOrderDetail:
     o, payments = await services.admin.order(order_id)
+    receipts, purchase = await services.admin.order_extras(order_id)
     return AdminOrderDetail(
         **admin_order(o).model_dump(),
+        receipts=[receipt_out(r) for r in receipts],
+        purchase=purchase_out(purchase) if purchase else None,
         payments=[
             AdminPaymentOut(
                 id=p.id,
@@ -601,7 +883,7 @@ async def cancel_order(order_id: int, principal: AdminDep, services: ServicesDep
 async def refund_order(
     order_id: int, body: RefundIn, principal: AdminDep, services: ServicesDep
 ) -> AdminOrderOut:
-    await services.admin.refund_order(order_id, admin_id=principal.id, note=body.note)
+    await services.fulfillment.refund(order_id, admin_id=principal.id, note=body.note)
     return admin_order((await services.admin.order(order_id))[0])
 
 
@@ -613,11 +895,218 @@ async def deliver_order(
     services: ServicesDep,
     notifier: NotifierDep,
 ) -> AdminOrderOut:
-    outcome = await services.admin.deliver_manually(
-        order_id, body.credentials, admin_id=principal.id
-    )
-    await notifier.on_manual_delivery(outcome)
+    await services.fulfillment.deliver_manually(order_id, body.credentials, admin_id=principal.id)
     return admin_order((await services.admin.order(order_id))[0])
+
+
+@router.post("/orders/{order_id}/retry", response_model=AdminOrderOut)
+async def retry_delivery(
+    order_id: int, body: RetryIn, principal: AdminDep, services: ServicesDep
+) -> AdminOrderOut:
+    """Automatic delivery again (Bitrefill/stock). Never buys twice: checks first."""
+    await services.fulfillment.retry(order_id, admin_id=principal.id, force=body.force)
+    return admin_order((await services.admin.order(order_id))[0])
+
+
+# --------------------------------------------------------------------------- payments
+
+
+@router.get("/payments", response_model=PageOut[PaymentQueueItem])
+async def payments(
+    principal: AdminDep,
+    services: ServicesDep,
+    status: Literal["pending", "approved", "rejected", "history"] = "pending",
+    q: str | None = None,
+    page: int = 1,
+) -> PageOut[PaymentQueueItem]:
+    result = await services.admin.payments(status=status, query=q, page=page)
+    return page_out(
+        result,
+        [
+            PaymentQueueItem(receipt=receipt_out(r), order=admin_order(r.order))
+            for r in result.items
+        ],
+    )
+
+
+@router.get("/receipts/{receipt_id}/file")
+async def receipt_file(
+    receipt_id: int, principal: AdminDep, services: ServicesDep, notifier: NotifierDep
+) -> Response:
+    receipt = await services.checkout.receipt(receipt_id)
+    if receipt.file_path:
+        data, mime = await services.receipts.read(receipt.file_path)
+    elif receipt.file_id:
+        import io
+
+        buffer = io.BytesIO()
+        await notifier.bot.download(receipt.file_id, destination=buffer)
+        data = buffer.getvalue()
+        from pro_service.services.receipt_files import sniff
+
+        mime = sniff(data) or "application/octet-stream"
+    else:
+        raise NotFoundError()
+    return Response(
+        data,
+        media_type=mime,
+        headers={"Cache-Control": "private, no-store", "Content-Disposition": "inline"},
+    )
+
+
+async def _decision(services: Any, notifier: Any, result: Any) -> ReviewDecisionOut:
+    await notifier.on_receipt_reviewed(result)
+    name = await notifier.admin_name(result.reviewer_id) if result.reviewer_id else None
+    order = (await services.admin.order(result.order.id))[0]
+    return ReviewDecisionOut(
+        handled=result.handled,
+        reviewer_id=result.reviewer_id,
+        reviewer_name=name,
+        order=admin_order(order),
+    )
+
+
+@router.post("/orders/{order_id}/approve", response_model=ReviewDecisionOut)
+async def approve_payment(
+    order_id: int, principal: AdminDep, services: ServicesDep, notifier: NotifierDep
+) -> ReviewDecisionOut:
+    result = await services.checkout.approve(order_id, admin_id=principal.id)
+    return await _decision(services, notifier, result)
+
+
+@router.post("/orders/{order_id}/reject", response_model=ReviewDecisionOut)
+async def reject_payment(
+    order_id: int,
+    body: RejectIn,
+    principal: AdminDep,
+    services: ServicesDep,
+    notifier: NotifierDep,
+) -> ReviewDecisionOut:
+    result = await services.checkout.reject(order_id, body.reason, admin_id=principal.id)
+    return await _decision(services, notifier, result)
+
+
+# --------------------------------------------------------------------------- cards
+
+
+@router.get("/cards", response_model=list[CardAdminOut])
+async def cards(principal: SuperAdminDep, services: ServicesDep) -> list[CardAdminOut]:
+    return [card_admin(c) for c in await services.cards.list()]
+
+
+@router.get("/cards/{card_id}/number", response_model=CardNumberOut)
+async def card_number(
+    card_id: int, principal: SuperAdminDep, services: ServicesDep
+) -> CardNumberOut:
+    """The full number, only for the edit form."""
+    for card in await services.cards.list():
+        if card.id == card_id:
+            return CardNumberOut(number=card.number)
+    raise NotFoundError()
+
+
+def _card_input(body: CardIn) -> CardInput:
+    return CardInput(
+        number=body.number,
+        holder_name=body.holder_name,
+        card_type=body.card_type,
+        bank=body.bank,
+        is_primary=body.is_primary,
+        is_active=body.is_active,
+    )
+
+
+@router.post("/cards", response_model=CardAdminOut, status_code=201)
+async def create_card(
+    body: CardIn, principal: SuperAdminDep, services: ServicesDep
+) -> CardAdminOut:
+    return card_admin(await services.cards.save(_card_input(body), admin_id=principal.id))
+
+
+@router.put("/cards/{card_id}", response_model=CardAdminOut)
+async def update_card(
+    card_id: int, body: CardIn, principal: SuperAdminDep, services: ServicesDep
+) -> CardAdminOut:
+    card = await services.cards.save(_card_input(body), admin_id=principal.id, card_id=card_id)
+    return card_admin(card)
+
+
+@router.delete("/cards/{card_id}", status_code=204)
+async def delete_card(card_id: int, principal: SuperAdminDep, services: ServicesDep) -> None:
+    await services.cards.delete(card_id, admin_id=principal.id)
+
+
+# --------------------------------------------------------------------------- bitrefill
+
+
+async def _bitrefill_status(services: Any) -> BitrefillStatusOut:
+    info = await services.bitrefill.info()
+    return BitrefillStatusOut(
+        source=info.source,
+        masked=info.masked,
+        updated_at=info.updated_at,
+        updated_by=info.updated_by,
+        balance=await _balance(services) if info.configured else None,
+    )
+
+
+@router.get("/bitrefill", response_model=BitrefillStatusOut)
+async def bitrefill_status(principal: AdminDep, services: ServicesDep) -> BitrefillStatusOut:
+    return await _bitrefill_status(services)
+
+
+@router.put("/bitrefill/key", response_model=BitrefillStatusOut)
+async def set_bitrefill_key(
+    body: BitrefillKeyIn, principal: SuperAdminDep, services: ServicesDep
+) -> BitrefillStatusOut:
+    await services.bitrefill.keys.save(body.key, admin_id=principal.id)
+    await services.bitrefill.forget_balance()
+    return await _bitrefill_status(services)
+
+
+@router.delete("/bitrefill/key", response_model=BitrefillStatusOut)
+async def remove_bitrefill_key(
+    principal: SuperAdminDep, services: ServicesDep
+) -> BitrefillStatusOut:
+    await services.bitrefill.keys.remove(admin_id=principal.id)
+    await services.bitrefill.forget_balance()
+    return await _bitrefill_status(services)
+
+
+@router.post("/bitrefill/test", response_model=BitrefillTestOut)
+async def test_bitrefill(principal: SuperAdminDep, services: ServicesDep) -> BitrefillTestOut:
+    """Ping and balance with the current key (read-only calls)."""
+    await rate_limit(services, f"bitrefill-test:{principal.id}", limit=5, window=60)
+    result = await services.bitrefill.test()
+    balance = None
+    if result.balance is not None:
+        runtime = await services.container.runtime.get()
+        threshold = runtime.bitrefill_low_balance
+        balance = BalanceOut(
+            amount=str(result.balance.amount),
+            currency=result.balance.currency,
+            low=threshold > 0 and float(result.balance.amount) < threshold,
+        )
+    return BitrefillTestOut(ok=result.ok, error=result.error, balance=balance)
+
+
+@router.get("/bitrefill/products", response_model=list[BitrefillProductOut])
+async def bitrefill_search(
+    principal: AdminDep, services: ServicesDep, q: str, country: str | None = None
+) -> list[BitrefillProductOut]:
+    query = q.strip()
+    if not 1 <= len(query) <= 100:
+        raise ValidationError()
+    await rate_limit(services, f"bitrefill-search:{principal.id}", limit=20, window=60)
+    return [bitrefill_product(p) for p in await services.bitrefill.search(query, country=country)]
+
+
+@router.get("/bitrefill/products/{product_id}", response_model=BitrefillProductOut)
+async def bitrefill_product_detail(
+    product_id: str, principal: AdminDep, services: ServicesDep
+) -> BitrefillProductOut:
+    await rate_limit(services, f"bitrefill-search:{principal.id}", limit=20, window=60)
+    return bitrefill_product(await services.bitrefill.product(product_id))
 
 
 @router.put("/orders/{order_id}/note", response_model=AdminOrderOut)
@@ -985,6 +1474,8 @@ async def update_settings(
     unknown = set(body) - EDITABLE_SETTINGS
     if unknown or not body:
         raise ValidationError()
+    if set(body) & SUPER_ADMIN_SETTINGS and principal.role is not AdminRole.SUPER_ADMIN:
+        raise ForbiddenError()
     try:
         RuntimeSettings.model_validate(
             {**(await services.container.runtime.get(fresh=True)).model_dump(), **body}

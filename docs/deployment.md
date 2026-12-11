@@ -12,7 +12,7 @@ deploy/deploy.sh /home/<DOMAIN>/public_html <SITE_USER>
 ```
 
 The script installs locked dependencies, backs up the database, runs migrations, seeds
-new keys (no demo stock, admin edits kept), publishes the Mini App, restarts the API and
+new keys (never stock, admin edits kept), publishes the Mini App, restarts the API and
 the bot, waits for the health check and then asks Telegram whether the webhook it has
 matches `.env` (`pro-service bot-status`). It never restarts the web server or touches
 other services. `deploy/smoke.sh https://<DOMAIN>` checks the public side afterwards.

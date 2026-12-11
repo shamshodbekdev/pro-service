@@ -1,25 +1,30 @@
-"""Buying: order screen, promo codes, payment (demo), cancellation, history lookup."""
+"""Buying: order screen with the card to pay to, receipt upload, promo codes, history."""
 
 from __future__ import annotations
 
+import contextlib
+import io
+
 from aiogram import F, Router
+from aiogram.exceptions import TelegramBadRequest
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message
 
-from pro_service.bot.callbacks import Buy, Hist, Menu, Ord, Pay, Prod
+from pro_service.bot.callbacks import Buy, Hist, Menu, Ord, Prod
 from pro_service.bot.navigation import present, prompt_screen
+from pro_service.bot.notifier import Notifier
 from pro_service.bot.screens import account
 from pro_service.bot.screens import orders as screens
-from pro_service.bot.states import FindOrder, Promo
+from pro_service.bot.states import FindOrder, Promo, ReceiptUpload
 from pro_service.bot.ui import UI, kb, send
 from pro_service.core.exceptions import AppError
 from pro_service.db.models import Order, PromoCode, User
-from pro_service.domain.enums import OrderStatus, PaymentMethod
+from pro_service.domain.enums import OPEN_STATUSES, OrderStatus
+from pro_service.services.checkout import ReceiptFile
+from pro_service.services.receipt_files import EXTENSIONS
 from pro_service.services.registry import Services
 
 router = Router(name="orders")
-
-METHOD_BY_ACTION = {"pm": PaymentMethod.PAYME, "cl": PaymentMethod.CLICK}
 
 
 async def _promo(services: Services, order: Order) -> PromoCode | None:
@@ -38,11 +43,8 @@ async def render_order(
     user: User,
     new_message: bool = False,
 ) -> None:
-    if order.status is OrderStatus.PENDING:
-        settings = await services.container.runtime.get()
-        screen = screens.pending_order(
-            ui, order, settings.payment_methods, await _promo(services, order)
-        )
+    if order.status in OPEN_STATUSES:
+        screen = screens.pending_order(ui, order, await _promo(services, order))
     else:
         can_review = await services.reviews.can_review(user.id, order.id)
         screen = screens.order_detail(ui, order, can_review=can_review, back=Hist())
@@ -51,7 +53,7 @@ async def render_order(
         message = await send(event.bot, user.id, *screen)
     else:
         message = await present(event, screen, services=services, user_id=user.id)
-    if order.status is OrderStatus.PENDING:
+    if order.status in OPEN_STATUSES:
         await services.checkout.remember_message(order.id, user.id, message.message_id)
 
 
@@ -69,71 +71,132 @@ async def buy(
 
 @router.callback_query(Ord.filter(F.a.in_({"v", "d"})))
 async def view_order(
-    query: CallbackQuery, callback_data: Ord, ui: UI, services: Services, user: User
+    query: CallbackQuery,
+    callback_data: Ord,
+    ui: UI,
+    services: Services,
+    user: User,
+    state: FSMContext,
 ) -> None:
     await query.answer()
+    if await state.get_state() == ReceiptUpload.file.state:
+        await state.set_state(None)
     order = await services.checkout.get_order(callback_data.id, user.id)
-    if order.status is OrderStatus.PENDING and order.expires_at <= services.checkout.clock():
+    if order.status in OPEN_STATUSES and order.expires_at <= services.checkout.clock():
         await services.checkout.expire_due()
         order = await services.checkout.get_order(callback_data.id, user.id)
     await render_order(query, order, ui=ui, services=services, user=user)
 
 
-@router.callback_query(Ord.filter(F.a.in_(METHOD_BY_ACTION)))
-async def choose_method(
-    query: CallbackQuery, callback_data: Ord, ui: UI, services: Services, user: User
+# ---------------------------------------------------------------- receipt
+
+
+@router.callback_query(Ord.filter(F.a == "rc"))
+async def ask_receipt(
+    query: CallbackQuery,
+    callback_data: Ord,
+    ui: UI,
+    services: Services,
+    user: User,
+    state: FSMContext,
 ) -> None:
-    try:
-        payment = await services.checkout.start_payment(
-            callback_data.id, user.id, METHOD_BY_ACTION[callback_data.a]
-        )
-    except AppError as exc:
-        if exc.code == "order_expired":
-            order = await services.checkout.get_order(callback_data.id, user.id)
-            await query.answer(ui.t("order.expired", order_id=order.public_id), show_alert=True)
-            await render_order(query, order, ui=ui, services=services, user=user)
-            return
-        raise
-    await query.answer()
     order = await services.checkout.get_order(callback_data.id, user.id)
+    if order.status in OPEN_STATUSES and order.expires_at <= services.checkout.clock():
+        await services.checkout.expire_due()
+        order = await services.checkout.get_order(callback_data.id, user.id)
+    if order.status not in OPEN_STATUSES:
+        await query.answer(
+            ui.t("order.status_label", status=screens.status_label(ui, order.status))
+        )
+        await render_order(query, order, ui=ui, services=services, user=user)
+        return
+    await query.answer()
+    await state.set_state(ReceiptUpload.file)
+    await state.update_data(order_id=order.id)
     message = await present(
-        query, screens.payment_screen(ui, order, payment), services=services, user_id=user.id
+        query, screens.receipt_prompt(ui, order), services=services, user_id=user.id
     )
     await services.checkout.remember_message(order.id, user.id, message.message_id)
 
 
-@router.callback_query(Pay.filter(F.a == "c"))
-async def confirm_payment(
-    query: CallbackQuery, callback_data: Pay, ui: UI, services: Services, user: User
+@router.message(ReceiptUpload.file, F.photo | F.document)
+async def receive_receipt(
+    message: Message,
+    ui: UI,
+    services: Services,
+    user: User,
+    state: FSMContext,
+    notifier: Notifier,
 ) -> None:
-    await query.answer(ui.t("common.processing"))
-    external_id = await _external_id(services, callback_data.id, user.id)
-    # Same flow as a real provider webhook; the notifier updates this message and
-    # sends the credentials as a separate message.
-    await services.checkout.demo_confirm(external_id, user.id)
+    data = await state.get_data()
+    order_id = int(data.get("order_id", 0))
+    assert message.bot is not None
+    if message.photo:
+        photo = message.photo[-1]
+        file_id, kind, name, size = photo.file_id, "photo", None, photo.file_size
+    else:
+        doc = message.document
+        assert doc is not None
+        file_id, kind, name, size = doc.file_id, "document", doc.file_name, doc.file_size
+        if (doc.mime_type or "") not in EXTENSIONS:
+            await message.answer(ui.t("errors.receipt_invalid"))
+            return
+    if size and size > services.receipts.max_bytes:
+        await message.answer(ui.t("errors.receipt_too_large"))
+        return
+    buffer = io.BytesIO()
+    await message.bot.download(file_id, destination=buffer)
+    try:
+        path, mime = await services.receipts.save(order_id, buffer.getvalue())
+        order, receipt = await services.checkout.submit_receipt(
+            order_id,
+            user.id,
+            ReceiptFile(kind=kind, file_id=file_id, file_path=path, file_name=name, mime_type=mime),
+        )
+    except AppError as exc:
+        if exc.code in ("receipt_invalid", "receipt_too_large"):
+            await message.answer(ui.t(f"errors.{exc.code}"))
+            return  # stay in the state: the customer can send another file
+        await state.set_state(None)
+        raise
+    await state.set_state(None)
+    # The prompt's cancel button is stale now; the confirmation is a new message.
+    if order.bot_message_id:
+        with contextlib.suppress(TelegramBadRequest):
+            await message.bot.edit_message_reply_markup(
+                chat_id=user.id, message_id=order.bot_message_id, reply_markup=None
+            )
+    await send(message.bot, user.id, *screens.receipt_received(ui, order))
+    await notifier.on_receipt(order, receipt)
 
 
-@router.callback_query(Pay.filter(F.a == "x"))
-async def cancel_payment(
-    query: CallbackQuery, callback_data: Pay, ui: UI, services: Services, user: User
-) -> None:
-    external_id = await _external_id(services, callback_data.id, user.id)
-    order = await services.checkout.demo_cancel(external_id, user.id)
-    await query.answer(ui.t("pay.cancelled"))
-    order = await services.checkout.get_order(order.id, user.id)
-    await render_order(query, order, ui=ui, services=services, user=user)
-
-
-async def _external_id(services: Services, payment_id: int, user_id: int) -> str:
-    return (await services.checkout.payment_of_user(payment_id, user_id)).external_id
+@router.message(ReceiptUpload.file)
+async def receipt_expected(message: Message, ui: UI) -> None:
+    await message.answer(ui.t("pay.receipt_expected"))
 
 
 @router.callback_query(Ord.filter(F.a == "x"))
 async def cancel_order(
-    query: CallbackQuery, callback_data: Ord, ui: UI, services: Services, user: User
+    query: CallbackQuery,
+    callback_data: Ord,
+    ui: UI,
+    services: Services,
+    user: User,
+    state: FSMContext,
 ) -> None:
-    order = await services.checkout.cancel_order(callback_data.id, user.id)
+    try:
+        order = await services.checkout.cancel_order(callback_data.id, user.id)
+    except AppError as exc:
+        if exc.code == "order_under_review":
+            await query.answer(ui.t("errors.order_under_review"), show_alert=True)
+            return
+        raise
     await query.answer()
+    if await state.get_state() == ReceiptUpload.file.state:
+        await state.set_state(None)
+    if order.status is not OrderStatus.CANCELLED:
+        await render_order(query, order, ui=ui, services=services, user=user)
+        return
     text = ui.t("order.cancelled", order_id=order.public_id)
     markup = kb(
         [

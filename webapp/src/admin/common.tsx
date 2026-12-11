@@ -64,12 +64,16 @@ const ORDER_TONES: Record<
   AdminOrder["status"],
   "neutral" | "success" | "warning" | "danger" | "accent"
 > = {
-  pending: "warning",
+  awaiting_payment: "neutral",
+  pending_review: "warning",
   paid: "accent",
+  delivering: "accent",
   delivered: "success",
-  cancelled: "neutral",
+  rejected: "danger",
   expired: "neutral",
-  refunded: "danger",
+  cancelled: "neutral",
+  needs_attention: "danger",
+  refunded: "neutral",
 };
 
 export function OrderStatusBadge({ status }: { status: AdminOrder["status"] }) {

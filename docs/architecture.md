@@ -91,44 +91,57 @@ Key invariants enforced by the database:
 
 ```mermaid
 stateDiagram-v2
-  [*] --> pending: create order (price + promo snapshot)
-  pending --> paid: provider confirms (webhook / demo confirm)
-  pending --> expired: 15 min passed (expire_orders job)
-  pending --> cancelled: user cancels
-  paid --> delivered: stock item reserved + sent
-  paid --> refunded: admin refund
+  [*] --> awaiting_payment: create order (price, promo and card snapshot)
+  awaiting_payment --> pending_review: receipt sent
+  awaiting_payment --> expired: payment window passed (expire_orders)
+  awaiting_payment --> cancelled: customer cancels
+  pending_review --> paid: admin approves (first admin wins)
+  pending_review --> rejected: admin rejects with a reason
+  rejected --> pending_review: new receipt
+  rejected --> expired: window passed
+  rejected --> cancelled: customer cancels
+  paid --> delivered: stock item / manual credentials
+  paid --> delivering: Bitrefill purchase started
+  delivering --> delivered: code received
+  paid --> needs_attention: out of stock
+  delivering --> needs_attention: balance, unavailable, API down, timeout
+  needs_attention --> delivered: retry / manual delivery
   delivered --> refunded: admin refund
+  needs_attention --> refunded: admin refund
   delivered --> [*]
 ```
 
-`paid → delivered` runs in the same transaction as the payment confirmation. After
-commit: notifications, referral points, subscription creation and stats.
+An order under review never expires: the money may already be on the card. Approval
+records a `manual` payment and runs the paid flow in one transaction: promo, delivery
+from stock, subscription, referral points and stats. Bitrefill purchases and
+notifications run after the commit. See ADR-0015 and ADR-0016.
 
-## Payments and delivery: Stage 2 readiness
+## Payments and delivery
 
 ```mermaid
 classDiagram
-  class PaymentProvider {
-    <<protocol>>
-    +name: str
-    +create_payment(order, method) PaymentIntent
-    +parse_webhook(request) PaymentEvent
-    +refund(payment) None
-  }
-  PaymentProvider <|.. DemoPaymentProvider
-  PaymentProvider <|.. PaymeProvider : Stage 2
-  PaymentProvider <|.. ClickProvider : Stage 2
   class DeliveryProvider {
     <<protocol>>
-    +deliver(order, uow) Delivery
+    +kind: DeliveryType
+    +deliver(uow, order) Delivery | None
   }
   DeliveryProvider <|.. StockDeliveryProvider
-  DeliveryProvider <|.. DemoDeliveryProvider
+  DeliveryProvider <|.. BitrefillDeliveryProvider : after commit, polled
+  DeliveryProvider <|.. ManualDeliveryProvider : admin types it
+  class PaymentProvider {
+    <<protocol>>
+    +create_payment(order, method) PaymentIntent
+    +parse_webhook(request) PaymentEvent
+  }
+  PaymentProvider <|.. PaymeProvider : Stage 2
+  PaymentProvider <|.. ClickProvider : Stage 2
 ```
 
-`PAYMENT_MODE` (env) selects the provider registry. Switching to live payments means
-implementing the Payme/Click classes and setting `PAYMENT_MODE=live` plus credentials.
-No service code changes.
+`CheckoutService` picks the provider by the product's `delivery_type`.
+`FulfillmentService` owns everything after payment that can fail or take time:
+Bitrefill purchases and polling, retries, manual delivery and refunds. It reports to
+listeners (the bot notifier). Payme/Click will call the same paid path as an approved
+receipt.
 
 ## Security
 

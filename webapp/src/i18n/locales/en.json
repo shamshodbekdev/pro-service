@@ -30,9 +30,7 @@
     "close": "Close",
     "back": "Back",
     "more": "Show more",
-    "send": "Send",
-    "test_mode": "TEST MODE",
-    "test_mode_hint": "Payments are in test mode — no real money is charged."
+    "send": "Send"
   },
   "home": {
     "greeting": "Hi, {{name}}!",
@@ -93,11 +91,15 @@
   "order": {
     "title": "Order {{id}}",
     "status": {
-      "pending": "Awaiting payment",
+      "awaiting_payment": "Awaiting payment",
+      "pending_review": "Receipt under review",
       "paid": "Paid",
+      "delivering": "Being prepared",
       "delivered": "Delivered",
-      "cancelled": "Cancelled",
+      "rejected": "Receipt rejected",
       "expired": "Expired",
+      "cancelled": "Cancelled",
+      "needs_attention": "Being prepared",
       "refunded": "Refunded"
     },
     "price": "Price",
@@ -105,8 +107,6 @@
     "total": "Total",
     "promo": "Promo code",
     "remove_promo": "Remove",
-    "method": "Payment method",
-    "pay": "Pay {{amount}}",
     "expires_in": "Order is cancelled in {{time}}",
     "expired_hint": "Payment time is over. Please choose the product again.",
     "cancel": "Cancel order",
@@ -120,22 +120,25 @@
     "renewal": "Renewal",
     "created": "Created",
     "paid_at": "Paid",
-    "auto_renew_on": "Auto-renew on"
-  },
-  "pay": {
-    "title": "Payment",
-    "test_banner": "This is a test payment. No real money is charged.",
-    "amount": "Amount due",
-    "order": "Order",
-    "merchant": "Merchant",
-    "confirm": "Confirm payment",
-    "cancel": "Cancel",
-    "success": "Payment received!",
-    "success_hint": "Delivered — the details were also sent to the bot.",
-    "open_order": "Open order",
-    "already_paid": "This payment is already completed",
-    "cancelled": "Payment cancelled",
-    "card": "Test card"
+    "auto_renew_on": "Auto-renew on",
+    "pay_to_card": "Transfer to this card",
+    "copy_card": "Copy card number",
+    "copy_amount": "Copy amount",
+    "amount_exact": "Exact amount",
+    "no_card": "No payment card found. Please create the order again.",
+    "send_receipt": "Send receipt",
+    "send_new_receipt": "Send a new receipt",
+    "receipt_uploading": "Sending…",
+    "receipt_hint": "A photo (screenshot) or PDF, up to 10 MB.",
+    "receipt_too_large": "The file is too large (up to 10 MB).",
+    "receipt_sent": "Receipt received, an admin is checking it",
+    "receipt_rejected": "Receipt rejected",
+    "under_review": "Receipt received, an admin is checking it",
+    "under_review_hint": "Order {{id}}. Once confirmed, the product arrives in the bot and on this page.",
+    "receipt_sent_at": "Sent: {{time}}",
+    "paid_title": "Payment confirmed",
+    "preparing": "Your order is being prepared and will be delivered shortly.",
+    "refunded_hint": "The payment was refunded. Questions? Write to support."
   },
   "orders": {
     "title": "My orders",
@@ -231,7 +234,12 @@
   },
   "errors": {
     "not_found": "Not found",
-    "title": "Error"
+    "title": "Error",
+    "bitrefill_api_down": "Bitrefill is not answering.",
+    "bitrefill_unauthorized": "Wrong Bitrefill key.",
+    "bitrefill_forbidden": "Bitrefill refused access.",
+    "bitrefill_rate_limited": "Bitrefill rate limit — try again shortly.",
+    "bitrefill_no_api_key": "No Bitrefill key set."
   },
   "theme": {
     "system": "System",
@@ -271,7 +279,8 @@
       "settings": "Settings",
       "admins": "Admins",
       "audit": "Audit log",
-      "shop": "Back to shop"
+      "shop": "Back to shop",
+      "payments": "Payments"
     },
     "roles": {
       "super_admin": "Super admin",
@@ -280,12 +289,16 @@
       "none": "None"
     },
     "order_status": {
-      "pending": "Awaiting payment",
       "paid": "Paid",
       "delivered": "Delivered",
       "cancelled": "Cancelled",
       "expired": "Expired",
-      "refunded": "Refunded"
+      "refunded": "Refunded",
+      "awaiting_payment": "Awaiting payment",
+      "pending_review": "Receipt in review",
+      "delivering": "Delivering",
+      "rejected": "Receipt rejected",
+      "needs_attention": "Needs attention"
     },
     "review_status": {
       "pending": "Pending",
@@ -333,7 +346,11 @@
       "top": "Top sellers (30 days)",
       "no_sales": "No sales yet",
       "low_stock": "Low stock",
-      "stock_ok": "All products are stocked"
+      "stock_ok": "All products are stocked",
+      "bitrefill_balance": "Bitrefill balance",
+      "balance_low": "Balance is low — top up",
+      "attn_review": "Receipts to review",
+      "attn_needs_attention": "Orders with stopped delivery"
     },
     "orders": {
       "search": "BOT-123, ID or @username",
@@ -361,7 +378,13 @@
       "sheet_note": "Note",
       "credentials": "Credentials",
       "credentials_hint": "The customer gets a protected message and the subscription starts.",
-      "refund_hint": "The money is returned outside the bot; this records it and stops the subscription."
+      "refund_hint": "The money is returned outside the bot; this records it and stops the subscription.",
+      "attention": "Delivery stopped",
+      "retry": "Retry",
+      "retry_force_confirm": "This purchase may already exist on Bitrefill. Did you check your Bitrefill account? «OK» buys again anyway.",
+      "purchase_status": "Purchase status",
+      "invoice_status": "Invoice status",
+      "attempts": "Attempts"
     },
     "products": {
       "new": "New product",
@@ -393,7 +416,8 @@
       "stock_hint": "Each line is one account. Stored encrypted; duplicates are skipped.",
       "add_n_one": "Add {{count}}",
       "add_n_other": "Add {{count}}",
-      "stock_added": "Added {{added}}, duplicates {{duplicates}}"
+      "stock_added": "Added {{added}}, duplicates {{duplicates}}",
+      "delivery_type": "Delivery type"
     },
     "users": {
       "search": "Name, @username, phone or ID",
@@ -507,6 +531,124 @@
     },
     "audit": {
       "empty": "No entries yet"
+    },
+    "edit": "Edit",
+    "deleted": "Deleted",
+    "delivery": {
+      "stock": "Stock",
+      "bitrefill": "Bitrefill",
+      "manual": "Manual",
+      "stock_hint": "Handed out automatically from the logins/codes you add.",
+      "bitrefill_hint": "Bought automatically from the Bitrefill balance after payment.",
+      "manual_hint": "After payment an admin enters the details in the panel or the bot."
+    },
+    "payments": {
+      "filter": {
+        "pending": "Pending",
+        "approved": "Approved",
+        "rejected": "Rejected",
+        "history": "History"
+      },
+      "status": {
+        "pending": "In review",
+        "approved": "Approved",
+        "rejected": "Rejected",
+        "superseded": "Superseded"
+      },
+      "search": "BOT-123 or user ID",
+      "empty": "No receipts to review",
+      "empty_history": "Nothing here yet",
+      "approve": "Approve",
+      "reject": "Reject",
+      "reject_title": "Reason for rejection",
+      "custom_reason": "Other reason",
+      "custom_hint": "The customer receives this text.",
+      "approved_ok": "{{id}} approved",
+      "rejected_ok": "{{id}} rejected, the customer was told",
+      "already": "Already handled by {{name}} ({{status}})",
+      "card": "Card",
+      "receipt": "Payment receipt",
+      "receipts": "Receipts",
+      "no_file": "No file",
+      "zoom": "Zoom",
+      "reject_reason": "Reason for rejection"
+    },
+    "reject_reason": {
+      "amount": "Amount does not match",
+      "unreadable": "Receipt is unreadable",
+      "not_received": "Payment not received",
+      "duplicate": "This receipt was already sent"
+    },
+    "attention_reason": {
+      "out_of_stock": "out of stock",
+      "balance_too_low": "Bitrefill balance too low",
+      "unavailable_product": "product unavailable on Bitrefill",
+      "api_down": "Bitrefill is not answering",
+      "unauthorized": "wrong Bitrefill key",
+      "forbidden": "Bitrefill refused access",
+      "rate_limited": "Bitrefill rate limit",
+      "uncertain": "purchase state unknown — check Bitrefill",
+      "bad_request": "Bitrefill refused the request",
+      "no_api_key": "no Bitrefill key set",
+      "not_linked": "product not linked to Bitrefill",
+      "bitrefill_failed": "Bitrefill did not fulfil the order",
+      "delivery_timeout": "Bitrefill is taking too long",
+      "redemption_missing": "Bitrefill returned no code — take it from Bitrefill"
+    },
+    "cards": {
+      "title": "Payment cards",
+      "add": "Add card",
+      "edit": "Edit card",
+      "number": "Card number",
+      "holder": "Card holder",
+      "type": "Type",
+      "bank": "Bank",
+      "primary": "Primary",
+      "active": "Active",
+      "disabled": "Disabled",
+      "none": "No active card — customers cannot place orders!",
+      "delete_confirm": "Delete card {{card}}?"
+    },
+    "pay_settings": {
+      "title": "Payment settings",
+      "order_expiry_minutes": "Payment window (min)",
+      "order_expiry_hint": "Without a receipt in this time the order is cancelled (at least 5).",
+      "receipt_reminder_minutes": "Receipt reminder (min)",
+      "receipt_reminder_hint": "Admins get a reminder when a receipt waits longer.",
+      "card_rotation": "Rotate cards",
+      "card_rotation_hint": "When off, the primary card is always shown.",
+      "instructions": "Payment instructions",
+      "bitrefill_low_balance": "Bitrefill low balance threshold (USD)",
+      "bitrefill_low_balance_hint": "Super admins are warned when the balance drops below.",
+      "usd_uzs_rate": "USD rate (so'm)",
+      "usd_uzs_hint": "Only for the margin estimate. 0 hides it."
+    },
+    "bitrefill": {
+      "key": "API key",
+      "key_hint": "Bitrefill → Settings → Personal API. Stored encrypted and never shown again.",
+      "no_key": "Not set",
+      "source_db": "saved in the panel",
+      "source_env": "from the .env file",
+      "updated": "Updated: {{date}}",
+      "set": "Set key",
+      "replace": "Replace key",
+      "remove": "Remove",
+      "remove_confirm": "Remove the key saved in the panel? (a key in .env, if any, takes over)",
+      "test": "Test connection",
+      "test_ok": "Connection works. Balance: {{balance}}",
+      "saved": "Key saved",
+      "hint": "A new key works at once — no restart needed.",
+      "search": "Search the Bitrefill catalog",
+      "country": "Country",
+      "nothing": "Nothing found",
+      "out": "Unavailable",
+      "range": "Any amount: {{min}}–{{max}} {{currency}}",
+      "not_linked": "Not linked yet — search and pick a package.",
+      "unlink": "Unlink",
+      "cost": "Cost",
+      "our_price": "Our price",
+      "margin": "Margin",
+      "set_rate": "Set the rate"
     }
   }
 }

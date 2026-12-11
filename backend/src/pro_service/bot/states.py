@@ -28,3 +28,15 @@ class SupportChat(StatesGroup):
 
 class AdminReply(StatesGroup):
     text = State()
+
+
+class ReceiptUpload(StatesGroup):
+    file = State()
+
+
+class ReviewReason(StatesGroup):
+    text = State()
+
+
+class ManualDelivery(StatesGroup):
+    text = State()

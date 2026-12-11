@@ -5,11 +5,15 @@ from datetime import datetime
 
 from sqlalchemy import func, select
 
-from pro_service.db.models import Order, Payment
+from pro_service.db.models import BitrefillPurchase, Order, Payment, PaymentCard, Receipt
 from pro_service.db.repositories.base import Repository
-from pro_service.domain.enums import OrderStatus
-
-PAID_STATUSES = (OrderStatus.PAID, OrderStatus.DELIVERED)
+from pro_service.domain.enums import (
+    OPEN_STATUSES,
+    PAID_STATUSES,
+    OrderStatus,
+    PurchaseStatus,
+    ReceiptStatus,
+)
 
 
 class OrderRepository(Repository[Order]):
@@ -42,26 +46,31 @@ class OrderRepository(Repository[Order]):
         )
         return rows.scalars().all(), int(total)
 
-    async def pending_for_user_product(self, user_id: int, product_id: int) -> Sequence[Order]:
+    async def open_for_user_product(self, user_id: int, product_id: int) -> Sequence[Order]:
+        """Unpaid orders without a receipt under review (they can be replaced)."""
         stmt = (
             select(Order)
             .where(
                 Order.user_id == user_id,
                 Order.product_id == product_id,
-                Order.status == OrderStatus.PENDING,
+                Order.status.in_(OPEN_STATUSES),
             )
             .with_for_update(of=Order)
         )
         return (await self.session.execute(stmt)).scalars().all()
 
-    async def expired_pending_ids(self, now: datetime, limit: int = 200) -> list[int]:
+    async def expired_open_ids(self, now: datetime, limit: int = 200) -> list[int]:
         stmt = (
             select(Order.id)
-            .where(Order.status == OrderStatus.PENDING, Order.expires_at <= now)
+            .where(Order.status.in_(OPEN_STATUSES), Order.expires_at <= now)
             .order_by(Order.id)
             .limit(limit)
         )
         return list((await self.session.execute(stmt)).scalars())
+
+    async def count_by_status(self, *statuses: OrderStatus) -> int:
+        stmt = select(func.count()).select_from(Order).where(Order.status.in_(statuses))
+        return int((await self.session.execute(stmt)).scalar_one())
 
     async def user_stats(self, user_id: int) -> tuple[int, int]:
         """(number of paid orders, total spent in tiyin)."""
@@ -96,3 +105,85 @@ class PaymentRepository(Repository[Payment]):
     async def latest_for_order(self, order_id: int) -> Payment | None:
         stmt = select(Payment).where(Payment.order_id == order_id).order_by(Payment.id.desc())
         return (await self.session.execute(stmt.limit(1))).scalar_one_or_none()
+
+
+class CardRepository(Repository[PaymentCard]):
+    model = PaymentCard
+
+    async def all(self) -> Sequence[PaymentCard]:
+        stmt = select(PaymentCard).order_by(PaymentCard.is_primary.desc(), PaymentCard.id)
+        return (await self.session.execute(stmt)).scalars().all()
+
+    async def active(self) -> Sequence[PaymentCard]:
+        stmt = (
+            select(PaymentCard)
+            .where(PaymentCard.is_active.is_(True))
+            .order_by(PaymentCard.is_primary.desc(), PaymentCard.id)
+        )
+        return (await self.session.execute(stmt)).scalars().all()
+
+    async def lock_active(self) -> Sequence[PaymentCard]:
+        stmt = (
+            select(PaymentCard)
+            .where(PaymentCard.is_active.is_(True))
+            .order_by(PaymentCard.id)
+            .with_for_update()
+        )
+        return (await self.session.execute(stmt)).scalars().all()
+
+
+class ReceiptRepository(Repository[Receipt]):
+    model = Receipt
+
+    async def pending_for_order(self, order_id: int) -> Receipt | None:
+        stmt = (
+            select(Receipt)
+            .where(Receipt.order_id == order_id, Receipt.status == ReceiptStatus.PENDING)
+            .order_by(Receipt.id.desc())
+            .with_for_update(of=Receipt)
+        )
+        return (await self.session.execute(stmt.limit(1))).scalar_one_or_none()
+
+    async def latest_for_order(self, order_id: int) -> Receipt | None:
+        stmt = select(Receipt).where(Receipt.order_id == order_id).order_by(Receipt.id.desc())
+        return (await self.session.execute(stmt.limit(1))).scalar_one_or_none()
+
+    async def for_order(self, order_id: int) -> Sequence[Receipt]:
+        stmt = select(Receipt).where(Receipt.order_id == order_id).order_by(Receipt.id)
+        return (await self.session.execute(stmt)).scalars().all()
+
+    async def waiting_since(self, before: datetime, *, limit: int = 50) -> Sequence[Receipt]:
+        """Pending receipts not reviewed (or reminded about) since ``before``."""
+        stmt = (
+            select(Receipt)
+            .where(
+                Receipt.status == ReceiptStatus.PENDING,
+                func.coalesce(Receipt.reminded_at, Receipt.created_at) <= before,
+            )
+            .order_by(Receipt.id)
+            .limit(limit)
+            .with_for_update(of=Receipt, skip_locked=True)
+        )
+        return (await self.session.execute(stmt)).scalars().all()
+
+
+class PurchaseRepository(Repository[BitrefillPurchase]):
+    model = BitrefillPurchase
+
+    async def for_order(self, order_id: int, *, lock: bool = False) -> BitrefillPurchase | None:
+        stmt = select(BitrefillPurchase).where(BitrefillPurchase.order_id == order_id)
+        if lock:
+            stmt = stmt.with_for_update()
+        return (await self.session.execute(stmt)).scalar_one_or_none()
+
+    async def due_polls(self, now: datetime, *, limit: int = 5) -> list[int]:
+        stmt = (
+            select(BitrefillPurchase.order_id)
+            .where(
+                BitrefillPurchase.status == PurchaseStatus.PENDING,
+                BitrefillPurchase.next_poll_at <= now,
+            )
+            .order_by(BitrefillPurchase.next_poll_at)
+            .limit(limit)
+        )
+        return list((await self.session.execute(stmt)).scalars())

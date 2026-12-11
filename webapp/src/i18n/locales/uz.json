@@ -30,9 +30,7 @@
     "close": "Yopish",
     "back": "Orqaga",
     "more": "Yana ko'rsatish",
-    "send": "Yuborish",
-    "test_mode": "TEST REJIMI",
-    "test_mode_hint": "To'lovlar sinov rejimida — haqiqiy pul yechilmaydi."
+    "send": "Yuborish"
   },
   "home": {
     "greeting": "Salom, {{name}}!",
@@ -93,11 +91,15 @@
   "order": {
     "title": "Buyurtma {{id}}",
     "status": {
-      "pending": "To'lov kutilmoqda",
+      "awaiting_payment": "To'lov kutilmoqda",
+      "pending_review": "Chek tekshirilmoqda",
       "paid": "To'langan",
+      "delivering": "Tayyorlanmoqda",
       "delivered": "Yetkazildi",
-      "cancelled": "Bekor qilingan",
+      "rejected": "Chek rad etildi",
       "expired": "Muddati o'tgan",
+      "cancelled": "Bekor qilingan",
+      "needs_attention": "Tayyorlanmoqda",
       "refunded": "Qaytarilgan"
     },
     "price": "Narx",
@@ -105,8 +107,6 @@
     "total": "Jami",
     "promo": "Promokod",
     "remove_promo": "Olib tashlash",
-    "method": "To'lov usuli",
-    "pay": "{{amount}} to'lash",
     "expires_in": "Buyurtma {{time}} ichida bekor bo'ladi",
     "expired_hint": "To'lov vaqti tugadi. Mahsulotni qayta tanlang.",
     "cancel": "Buyurtmani bekor qilish",
@@ -120,22 +120,25 @@
     "renewal": "Uzaytirish",
     "created": "Yaratilgan",
     "paid_at": "To'langan",
-    "auto_renew_on": "Avto-uzaytirish yoqilgan"
-  },
-  "pay": {
-    "title": "To'lov",
-    "test_banner": "Bu sinov to'lovi. Haqiqiy pul yechilmaydi.",
-    "amount": "To'lov summasi",
-    "order": "Buyurtma",
-    "merchant": "Qabul qiluvchi",
-    "confirm": "To'lovni tasdiqlash",
-    "cancel": "Bekor qilish",
-    "success": "To'lov qabul qilindi!",
-    "success_hint": "Mahsulot yetkazildi — ma'lumotlar botga ham yuborildi.",
-    "open_order": "Buyurtmani ochish",
-    "already_paid": "Bu to'lov allaqachon amalga oshirilgan",
-    "cancelled": "To'lov bekor qilindi",
-    "card": "Sinov kartasi"
+    "auto_renew_on": "Avto-uzaytirish yoqilgan",
+    "pay_to_card": "Shu kartaga o'tkazing",
+    "copy_card": "Karta raqamini nusxalash",
+    "copy_amount": "Summani nusxalash",
+    "amount_exact": "Aniq summa",
+    "no_card": "To'lov kartasi topilmadi. Buyurtmani qayta yarating.",
+    "send_receipt": "Chekni yuborish",
+    "send_new_receipt": "Yangi chek yuborish",
+    "receipt_uploading": "Yuborilmoqda…",
+    "receipt_hint": "Rasm (skrinshot) yoki PDF, 10 MB gacha.",
+    "receipt_too_large": "Fayl juda katta (10 MB gacha).",
+    "receipt_sent": "Chek qabul qilindi, admin tekshirmoqda",
+    "receipt_rejected": "Chek rad etildi",
+    "under_review": "Chek qabul qilindi, admin tekshirmoqda",
+    "under_review_hint": "Buyurtma {{id}}. Tasdiqlangach, mahsulot botga va shu sahifaga yuboriladi.",
+    "receipt_sent_at": "Yuborilgan: {{time}}",
+    "paid_title": "To'lov tasdiqlandi",
+    "preparing": "Buyurtmangiz tayyorlanmoqda, tez orada yetkaziladi.",
+    "refunded_hint": "To'lov qaytarildi. Savollar bo'lsa — qo'llab-quvvatlashga yozing."
   },
   "orders": {
     "title": "Buyurtmalarim",
@@ -231,7 +234,12 @@
   },
   "errors": {
     "not_found": "Topilmadi",
-    "title": "Xatolik"
+    "title": "Xatolik",
+    "bitrefill_api_down": "Bitrefill javob bermayapti.",
+    "bitrefill_unauthorized": "Bitrefill kaliti noto'g'ri.",
+    "bitrefill_forbidden": "Bitrefill ruxsat bermadi.",
+    "bitrefill_rate_limited": "Bitrefill so'rovlar limiti — birozdan so'ng.",
+    "bitrefill_no_api_key": "Bitrefill kaliti kiritilmagan."
   },
   "theme": {
     "system": "Tizim",
@@ -271,7 +279,8 @@
       "settings": "Sozlamalar",
       "admins": "Adminlar",
       "audit": "Audit jurnali",
-      "shop": "Do'konga qaytish"
+      "shop": "Do'konga qaytish",
+      "payments": "To'lovlar"
     },
     "roles": {
       "super_admin": "Bosh admin",
@@ -280,12 +289,16 @@
       "none": "Yo'q"
     },
     "order_status": {
-      "pending": "To'lov kutilmoqda",
       "paid": "To'langan",
-      "delivered": "Yetkazilgan",
+      "delivered": "Yetkazildi",
       "cancelled": "Bekor qilingan",
       "expired": "Muddati o'tgan",
-      "refunded": "Qaytarilgan"
+      "refunded": "Qaytarilgan",
+      "awaiting_payment": "To'lov kutilmoqda",
+      "pending_review": "Chek tekshiruvda",
+      "delivering": "Yetkazilmoqda",
+      "rejected": "Chek rad etilgan",
+      "needs_attention": "E'tibor talab"
     },
     "review_status": {
       "pending": "Moderatsiyada",
@@ -333,7 +346,11 @@
       "top": "Eng ko'p sotilgan (30 kun)",
       "no_sales": "Hozircha sotuv yo'q",
       "low_stock": "Zaxira kam",
-      "stock_ok": "Hamma mahsulot yetarli"
+      "stock_ok": "Hamma mahsulot yetarli",
+      "bitrefill_balance": "Bitrefill balansi",
+      "balance_low": "Balans kam — to'ldiring",
+      "attn_review": "Tekshirilishi kerak bo'lgan cheklar",
+      "attn_needs_attention": "Yetkazish to'xtagan buyurtmalar"
     },
     "orders": {
       "search": "BOT-123, ID yoki @username",
@@ -361,7 +378,13 @@
       "sheet_note": "Izoh",
       "credentials": "Kirish ma'lumotlari",
       "credentials_hint": "Mijozga himoyalangan xabar bo'lib boradi va obuna boshlanadi.",
-      "refund_hint": "Pul bot tashqarisida qaytariladi; bu yerda faqat qayd etiladi va obuna to'xtatiladi."
+      "refund_hint": "Pul bot tashqarisida qaytariladi; bu yerda faqat qayd etiladi va obuna to'xtatiladi.",
+      "attention": "Yetkazish to'xtadi",
+      "retry": "Qayta urinish",
+      "retry_force_confirm": "Bu xarid Bitrefill'da allaqachon amalga oshgan bo'lishi mumkin. Bitrefill kabinetida tekshirdingizmi? «OK» — baribir qayta sotib olish.",
+      "purchase_status": "Xarid holati",
+      "invoice_status": "Invoice holati",
+      "attempts": "Urinishlar"
     },
     "products": {
       "new": "Yangi mahsulot",
@@ -393,7 +416,8 @@
       "stock_hint": "Har bir qator — bitta akkaunt. Ma'lumotlar shifrlangan holda saqlanadi, takrorlar o'tkazib yuboriladi.",
       "add_n_one": "{{count}} ta qo'shish",
       "add_n_other": "{{count}} ta qo'shish",
-      "stock_added": "Qo'shildi: {{added}}, takror: {{duplicates}}"
+      "stock_added": "Qo'shildi: {{added}}, takror: {{duplicates}}",
+      "delivery_type": "Yetkazish turi"
     },
     "users": {
       "search": "Ism, @username, telefon yoki ID",
@@ -507,6 +531,124 @@
     },
     "audit": {
       "empty": "Hali yozuvlar yo'q"
+    },
+    "edit": "Tahrirlash",
+    "deleted": "O'chirildi",
+    "delivery": {
+      "stock": "Zaxira",
+      "bitrefill": "Bitrefill",
+      "manual": "Qo'lda",
+      "stock_hint": "Qo'shilgan login/kodlardan avtomatik beriladi.",
+      "bitrefill_hint": "To'lovdan so'ng Bitrefill balansidan avtomatik sotib olinadi.",
+      "manual_hint": "To'lovdan so'ng admin ma'lumotni panel yoki bot orqali kiritadi."
+    },
+    "payments": {
+      "filter": {
+        "pending": "Kutilmoqda",
+        "approved": "Tasdiqlangan",
+        "rejected": "Rad etilgan",
+        "history": "Tarix"
+      },
+      "status": {
+        "pending": "Tekshiruvda",
+        "approved": "Tasdiqlangan",
+        "rejected": "Rad etilgan",
+        "superseded": "Eskirgan"
+      },
+      "search": "BOT-123 yoki foydalanuvchi ID",
+      "empty": "Tekshirilishi kerak bo'lgan chek yo'q",
+      "empty_history": "Hali hech narsa yo'q",
+      "approve": "Tasdiqlash",
+      "reject": "Rad etish",
+      "reject_title": "Rad etish sababi",
+      "custom_reason": "Boshqa sabab",
+      "custom_hint": "Mijozga shu matn yuboriladi.",
+      "approved_ok": "{{id}} tasdiqlandi",
+      "rejected_ok": "{{id}} rad etildi, mijozga xabar yuborildi",
+      "already": "Allaqachon ko'rib chiqilgan: {{name}} ({{status}})",
+      "card": "Karta",
+      "receipt": "To'lov cheki",
+      "receipts": "Cheklar",
+      "no_file": "Fayl yo'q",
+      "zoom": "Kattalashtirish",
+      "reject_reason": "Rad etish sababi"
+    },
+    "reject_reason": {
+      "amount": "Summa mos emas",
+      "unreadable": "Chek o'qib bo'lmaydi",
+      "not_received": "To'lov kelib tushmadi",
+      "duplicate": "Bu chek avval yuborilgan"
+    },
+    "attention_reason": {
+      "out_of_stock": "zaxira tugagan",
+      "balance_too_low": "Bitrefill balansi yetarli emas",
+      "unavailable_product": "Bitrefill'da mahsulot mavjud emas",
+      "api_down": "Bitrefill javob bermayapti",
+      "unauthorized": "Bitrefill kaliti noto'g'ri",
+      "forbidden": "Bitrefill ruxsat bermadi",
+      "rate_limited": "Bitrefill so'rovlar limiti",
+      "uncertain": "xarid holati noma'lum — Bitrefill'da tekshiring",
+      "bad_request": "Bitrefill so'rovni rad etdi",
+      "no_api_key": "Bitrefill kaliti kiritilmagan",
+      "not_linked": "mahsulot Bitrefill'ga bog'lanmagan",
+      "bitrefill_failed": "Bitrefill buyurtmani bajarmadi",
+      "delivery_timeout": "Bitrefill uzoq vaqt yetkazmayapti",
+      "redemption_missing": "Bitrefill kod qaytarmadi — Bitrefill'dan oling"
+    },
+    "cards": {
+      "title": "To'lov kartalari",
+      "add": "Karta qo'shish",
+      "edit": "Kartani tahrirlash",
+      "number": "Karta raqami",
+      "holder": "Karta egasi",
+      "type": "Turi",
+      "bank": "Bank",
+      "primary": "Asosiy",
+      "active": "Faol",
+      "disabled": "O'chirilgan",
+      "none": "Faol karta yo'q — mijozlar buyurtma bera olmaydi!",
+      "delete_confirm": "{{card}} kartasini o'chirasizmi?"
+    },
+    "pay_settings": {
+      "title": "To'lov sozlamalari",
+      "order_expiry_minutes": "To'lov muddati (daqiqa)",
+      "order_expiry_hint": "Shu vaqt ichida chek yuborilmasa, buyurtma bekor bo'ladi (kamida 5).",
+      "receipt_reminder_minutes": "Chek eslatmasi (daqiqa)",
+      "receipt_reminder_hint": "Chek shuncha vaqt kutsa, adminlarga eslatma yuboriladi.",
+      "card_rotation": "Kartalarni navbatma-navbat berish",
+      "card_rotation_hint": "O'chiq bo'lsa, doim asosiy karta ko'rsatiladi.",
+      "instructions": "To'lov ko'rsatmasi",
+      "bitrefill_low_balance": "Bitrefill: kam balans chegarasi (USD)",
+      "bitrefill_low_balance_hint": "Balans shundan kam bo'lsa, super adminlarga ogohlantirish.",
+      "usd_uzs_rate": "USD kursi (so'm)",
+      "usd_uzs_hint": "Faqat marjani hisoblash uchun. 0 — ko'rsatilmaydi."
+    },
+    "bitrefill": {
+      "key": "API kalit",
+      "key_hint": "Bitrefill → Settings → Personal API. Kalit shifrlangan holda saqlanadi va qayta ko'rsatilmaydi.",
+      "no_key": "Kiritilmagan",
+      "source_db": "panelda saqlangan",
+      "source_env": ".env faylidan",
+      "updated": "Yangilangan: {{date}}",
+      "set": "Kalitni kiritish",
+      "replace": "Kalitni almashtirish",
+      "remove": "O'chirish",
+      "remove_confirm": "Paneldagi kalitni o'chirasizmi? (.env dagi kalit bo'lsa, o'shanisi ishlaydi)",
+      "test": "Ulanishni tekshirish",
+      "test_ok": "Ulanish ishlayapti. Balans: {{balance}}",
+      "saved": "Kalit saqlandi",
+      "hint": "Yangi kalit darhol ishlaydi, xizmatni qayta ishga tushirish shart emas.",
+      "search": "Bitrefill katalogidan qidirish",
+      "country": "Davlat",
+      "nothing": "Hech narsa topilmadi",
+      "out": "Mavjud emas",
+      "range": "Ixtiyoriy summa: {{min}}–{{max}} {{currency}}",
+      "not_linked": "Mahsulot hali bog'lanmagan — qidiring va paketni tanlang.",
+      "unlink": "Bog'lanishni olib tashlash",
+      "cost": "Tannarx",
+      "our_price": "Bizning narx",
+      "margin": "Marja",
+      "set_rate": "Kursni kiriting"
     }
   }
 }

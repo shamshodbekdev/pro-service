@@ -1,15 +1,16 @@
-"""Orders, payments and delivery: the money path.
+"""Orders, manual card payments and delivery: the money path (ADR-0015, ADR-0016).
 
 Every state change happens inside one database transaction with row locks:
 
-* creating an order reserves a stock item (``FOR UPDATE SKIP LOCKED``), so an order
-  that can be paid can always be delivered;
-* :meth:`CheckoutService.handle_payment_event` is the **single entry point** for paid
-  orders. The demo "Confirm payment" button and the future Payme/Click webhooks both
-  call it. It is idempotent per ``(provider, external_id)``.
+* creating an order freezes the card to pay to and, for stock products, reserves a stock
+  item (``FOR UPDATE SKIP LOCKED``), so an order that can be paid can be delivered;
+* the customer's receipt moves the order to ``pending_review``;
+* :meth:`CheckoutService.approve` is the **single entry point** for paid orders. It locks
+  the order row, so when two admins press «Approve» at once exactly one wins and the
+  other gets ``handled=False`` with the id of the admin who acted.
 
-Side effects that talk to the outside world (Telegram notifications) run *after* the
-commit through ``post_payment_hooks``.
+Side effects that talk to the outside world (Telegram messages, the Bitrefill purchase)
+run *after* the commit through ``post_payment_hooks``.
 """
 
 from __future__ import annotations
@@ -29,32 +30,37 @@ from pro_service.core.exceptions import (
 from pro_service.core.logging import get_logger
 from pro_service.core.security import SecretBox
 from pro_service.db.base import utcnow
-from pro_service.db.models import Order, Payment, Product, Subscription
+from pro_service.db.models import Order, Payment, Product, Receipt, Subscription
 from pro_service.db.uow import UnitOfWork, UowFactory
 from pro_service.delivery.base import Delivery, DeliveryProvider
 from pro_service.domain.enums import (
+    OPEN_STATUSES,
+    PAID_STATUSES,
+    DeliveryType,
     OrderStatus,
     PaymentMethod,
     PaymentStatus,
+    ReceiptStatus,
     ReferralKind,
     StockStatus,
     SubscriptionStatus,
 )
 from pro_service.domain.values import Money, OrderId
-from pro_service.payments.base import PaymentEvent, PaymentRequest
-from pro_service.payments.registry import PaymentRegistry
 from pro_service.services.catalog import Page
 from pro_service.services.promo import quote_promo
 from pro_service.services.referral import award_referral
-from pro_service.services.settings import SettingsService
+from pro_service.services.settings import RuntimeSettings, SettingsService
 
 log = get_logger(__name__)
 
 Clock = Callable[[], datetime]
+MANUAL_PROVIDER = "manual"
 
 
 @dataclass(slots=True)
 class PaymentOutcome:
+    """What an approval did; consumed by the notifier and the fulfilment service."""
+
     order: Order
     payment: Payment
     delivery: Delivery | None = None
@@ -65,6 +71,19 @@ class PaymentOutcome:
     stock_left: int | None = None
     low_stock: bool = False
     needs_manual_delivery: bool = False
+    bitrefill: bool = False  # the purchase runs after the commit
+    attention: str | None = None  # delivery could not start: reason
+
+
+@dataclass(slots=True)
+class ReviewResult:
+    """Result of an admin decision on a receipt. ``handled`` is False if someone was first."""
+
+    order: Order
+    receipt: Receipt | None
+    handled: bool
+    reviewer_id: int | None
+    outcome: PaymentOutcome | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,6 +91,15 @@ class DeliveredOrder:
     order: Order
     delivery: Delivery
     subscription: Subscription | None
+
+
+@dataclass(frozen=True, slots=True)
+class ReceiptFile:
+    kind: str  # photo | document
+    file_id: str | None = None
+    file_path: str | None = None
+    file_name: str | None = None
+    mime_type: str | None = None
 
 
 PostPaymentHook = Callable[[PaymentOutcome], Awaitable[None]]
@@ -85,19 +113,51 @@ class HistoryFilter:
     def named(cls, name: str | None) -> HistoryFilter:
         mapping: dict[str, Sequence[OrderStatus] | None] = {
             "all": None,
-            "delivered": (OrderStatus.DELIVERED, OrderStatus.PAID),
-            "pending": (OrderStatus.PENDING,),
+            "delivered": PAID_STATUSES,
+            "pending": (*OPEN_STATUSES, OrderStatus.PENDING_REVIEW),
             "cancelled": (OrderStatus.CANCELLED, OrderStatus.EXPIRED, OrderStatus.REFUNDED),
         }
         return cls(mapping.get(name or "all"))
+
+
+async def create_subscription(
+    uow: UnitOfWork, order: Order, product: Product, now: datetime
+) -> Subscription:
+    """The subscription a delivered order grants (renewals extend the previous one)."""
+    existing = await uow.subscriptions.by_order(order.id)
+    if existing is not None:
+        return existing
+    starts_at = now
+    auto_renew = order.auto_renew
+    if order.renewal_of_id:
+        previous = await uow.subscriptions.get(order.renewal_of_id, for_update=True)
+        if previous is not None:
+            if previous.status is SubscriptionStatus.ACTIVE and previous.expires_at > now:
+                starts_at = previous.expires_at
+            previous.renewed_by_order_id = order.id
+            auto_renew = auto_renew or previous.auto_renew
+            # The old subscription is superseded; reminders move to the new one.
+            previous.reminded_1d = previous.reminded_3d = True
+    sub = Subscription(
+        user_id=order.user_id,
+        product_id=product.id,
+        order_id=order.id,
+        status=SubscriptionStatus.ACTIVE,
+        starts_at=starts_at,
+        expires_at=starts_at + timedelta(days=product.duration_days),
+        auto_renew=auto_renew,
+    )
+    uow.subscriptions.add(sub)
+    await uow.flush()
+    sub.product = product
+    return sub
 
 
 @dataclass
 class CheckoutService:
     uow: UowFactory
     runtime: SettingsService
-    payments: PaymentRegistry
-    delivery: DeliveryProvider
+    providers: dict[DeliveryType, DeliveryProvider]
     box: SecretBox
     clock: Clock = utcnow
     post_payment_hooks: list[PostPaymentHook] = field(default_factory=list)
@@ -130,9 +190,12 @@ class CheckoutService:
                     raise NotFoundError()
                 auto_renew = auto_renew or sub.auto_renew
 
-            # One open order per user and product: replace the previous one.
-            for previous in await uow.orders.pending_for_user_product(user_id, product_id):
+            # One open order per user and product: replace the previous one. An order whose
+            # receipt is under review is left alone (money may already have been sent).
+            for previous in await uow.orders.open_for_user_product(user_id, product_id):
                 await self._close(uow, previous, OrderStatus.CANCELLED, now)
+
+            card = await self._pick_card(uow, settings, now)
 
             price = Money(product.price_tiyin)
             discount = Money.zero()
@@ -149,14 +212,18 @@ class CheckoutService:
                 price_tiyin=price.tiyin,
                 discount_tiyin=discount.tiyin,
                 total_tiyin=(price - discount).tiyin,
-                status=OrderStatus.PENDING,
+                status=OrderStatus.AWAITING_PAYMENT,
+                payment_method=PaymentMethod.CARD,
                 auto_renew=auto_renew and product.auto_renew_available,
                 expires_at=now + timedelta(minutes=settings.order_expiry_minutes),
                 product_name=dict(product.name),
+                card_snapshot=card,
             )
             uow.orders.add(order)
             await uow.flush()
-            if await uow.stock.reserve(product.id, order.id) is None:
+            if product.delivery_type is DeliveryType.STOCK and (
+                await uow.stock.reserve(product.id, order.id) is None
+            ):
                 raise OutOfStockError()
             await uow.commit()
             order.product = product
@@ -164,10 +231,27 @@ class CheckoutService:
             log.info("order.created", order_id=order.id, user_id=user_id, product_id=product_id)
             return order
 
+    @staticmethod
+    async def _pick_card(
+        uow: UnitOfWork, settings: RuntimeSettings, now: datetime
+    ) -> dict[str, object]:
+        cards = list(await uow.cards.lock_active())
+        if not cards:
+            raise ConflictError("payments_unavailable")
+        if settings.card_rotation and len(cards) > 1:
+            epoch = datetime.min.replace(tzinfo=now.tzinfo)
+            card = min(cards, key=lambda c: (c.last_used_at or epoch, c.id))
+        else:
+            card = next((c for c in cards if c.is_primary), cards[0])
+        card.last_used_at = now
+        return card.snapshot()
+
     async def apply_promo(self, order_id: int, user_id: int, code: str | None) -> Order:
-        """Apply (or with ``code=None`` remove) a promo code on a pending order."""
+        """Apply (or with ``code=None`` remove) a promo code before the receipt is sent."""
         async with self.uow() as uow:
-            order = await self._pending_locked(uow, order_id, user_id)
+            order = await self._open_locked(uow, order_id, user_id)
+            if order.status is not OrderStatus.AWAITING_PAYMENT:
+                raise ConflictError("order_not_payable")
             product = await uow.products.get(order.product_id)
             assert product is not None
             price = Money(order.price_tiyin)
@@ -184,7 +268,7 @@ class CheckoutService:
 
     async def set_auto_renew(self, order_id: int, user_id: int, enabled: bool) -> Order:
         async with self.uow() as uow:
-            order = await self._pending_locked(uow, order_id, user_id)
+            order = await self._open_locked(uow, order_id, user_id)
             order.auto_renew = enabled
             await uow.commit()
             return order
@@ -194,196 +278,248 @@ class CheckoutService:
             order = await uow.orders.lock(order_id)
             if order is None or order.user_id != user_id:
                 raise NotFoundError("order_not_found", order_id=str(OrderId(order_id)))
-            if order.status is OrderStatus.PENDING:
+            if order.status is OrderStatus.PENDING_REVIEW:
+                raise ConflictError("order_under_review")
+            if order.status in OPEN_STATUSES:
                 await self._close(uow, order, OrderStatus.CANCELLED, self.clock())
                 await uow.commit()
             return order
 
     async def expire_due(self) -> list[Order]:
-        """Expire unpaid orders past their deadline and release their stock (worker job)."""
+        """Close unpaid (or rejected) orders past their deadline and release their stock."""
         now = self.clock()
         expired: list[Order] = []
         async with self.uow() as uow:
-            for order_id in await uow.orders.expired_pending_ids(now):
+            for order_id in await uow.orders.expired_open_ids(now):
                 order = await uow.orders.lock(order_id)
-                if order is not None and order.status is OrderStatus.PENDING:
+                if order is not None and order.status in OPEN_STATUSES:
                     await self._close(uow, order, OrderStatus.EXPIRED, now)
                     expired.append(order)
             await uow.commit()
         return expired
 
-    # ------------------------------------------------------------------ payments
+    # ------------------------------------------------------------------ receipts
 
-    async def start_payment(self, order_id: int, user_id: int, method: PaymentMethod) -> Payment:
-        settings = await self.runtime.get()
-        if method not in settings.payment_methods:
-            raise ValidationError("payment_method_disabled")
-        provider = self.payments.provider_for(method, settings.payment_mode)
+    async def submit_receipt(
+        self, order_id: int, user_id: int, file: ReceiptFile
+    ) -> tuple[Order, Receipt]:
+        """The customer sent a payment receipt: the order waits for an admin."""
+        if file.kind not in ("photo", "document"):
+            raise ValidationError("receipt_invalid")
         async with self.uow() as uow:
-            order = await self._pending_locked(uow, order_id, user_id)
-            existing = await uow.payments.latest_for_order(order.id)
-            if (
-                existing is not None
-                and existing.status is PaymentStatus.CREATED
-                and existing.method is method
-                and existing.amount_tiyin == order.total_tiyin
-                and existing.provider == provider.name
-            ):
-                return existing
-            intent = await provider.create_payment(
-                PaymentRequest(
-                    order_id=order.id,
-                    public_order_id=order.public_id,
-                    amount_tiyin=order.total_tiyin,
-                    method=method,
-                    user_id=user_id,
-                    description=order.product_name.get("uz", ""),
-                )
-            )
-            payment = Payment(
+            order = await self._open_locked(uow, order_id, user_id)
+            receipt = Receipt(
                 order_id=order.id,
-                provider=provider.name,
-                method=method,
-                external_id=intent.external_id,
-                amount_tiyin=order.total_tiyin,
-                status=PaymentStatus.CREATED,
-                pay_url=intent.pay_url,
-                raw=intent.raw,
+                user_id=user_id,
+                status=ReceiptStatus.PENDING,
+                kind=file.kind,
+                file_id=file.file_id,
+                file_path=file.file_path,
+                file_name=(file.file_name or "")[:128] or None,
+                mime_type=(file.mime_type or "")[:64] or None,
+                admin_messages=[],
             )
-            uow.payments.add(payment)
-            order.payment_method = method
+            uow.receipts.add(receipt)
+            order.status = OrderStatus.PENDING_REVIEW
+            order.reject_reason = None
             await uow.commit()
-            return payment
+            receipt.order = order
+            log.info("receipt.submitted", order_id=order.id, receipt_id=receipt.id)
+            return order, receipt
 
-    async def payment_for_user(self, external_id: str, user_id: int) -> tuple[Payment, Order]:
+    async def update_receipt(
+        self,
+        receipt_id: int,
+        *,
+        file_id: str | None = None,
+        file_path: str | None = None,
+        admin_messages: list[list[int]] | None = None,
+    ) -> None:
         async with self.uow() as uow:
-            payment = await uow.payments.get_by_external("demo", external_id)
-            if payment is None:
-                raise NotFoundError()
-            order = await uow.orders.get_for_user(payment.order_id, user_id)
-            if order is None:
-                raise NotFoundError()
-            return payment, order
+            receipt = await uow.receipts.get(receipt_id, for_update=True)
+            if receipt is None:
+                return
+            if file_id and not receipt.file_id:
+                receipt.file_id = file_id
+            if file_path and not receipt.file_path:
+                receipt.file_path = file_path
+            if admin_messages is not None:
+                receipt.admin_messages = [*receipt.admin_messages, *admin_messages]
+            await uow.commit()
 
-    async def demo_confirm(self, external_id: str, user_id: int) -> PaymentOutcome:
-        """TEST MODE: behave exactly as if the provider had called our webhook.
-
-        Like a real provider's pre-check (Payme ``CheckPerformTransaction``), an order
-        that is no longer payable is rejected before any money would move.
-        """
-        payment, order = await self.payment_for_user(external_id, user_id)
-        if payment.status is not PaymentStatus.SUCCEEDED:
-            async with self.uow() as uow:
-                await self._pending_locked(uow, order.id, user_id)
-        return await self.handle_payment_event(
-            PaymentEvent(
-                provider=payment.provider,
-                external_id=payment.external_id,
-                amount_tiyin=payment.amount_tiyin,
-                succeeded=True,
-                raw={"demo": True, "confirmed_by": user_id},
-            )
-        )
-
-    async def demo_cancel(self, external_id: str, user_id: int) -> Order:
-        payment, order = await self.payment_for_user(external_id, user_id)
+    async def receipt(self, receipt_id: int) -> Receipt:
         async with self.uow() as uow:
-            locked = await uow.payments.lock_by_external(payment.provider, payment.external_id)
-            if locked is not None and locked.status is PaymentStatus.CREATED:
-                locked.status = PaymentStatus.CANCELLED
-                await uow.commit()
-        return order
+            receipt = await uow.receipts.get(receipt_id)
+        if receipt is None:
+            raise NotFoundError()
+        return receipt
 
-    async def handle_payment_event(self, event: PaymentEvent) -> PaymentOutcome:
-        """Single, idempotent entry point for provider confirmations."""
+    async def approve(self, order_id: int, *, admin_id: int) -> ReviewResult:
+        """Admin confirmed the money arrived. Idempotent; the first admin wins."""
         settings = await self.runtime.get()
         now = self.clock()
         async with self.uow() as uow:
-            payment = await uow.payments.lock_by_external(event.provider, event.external_id)
-            if payment is None:
+            order = await uow.orders.lock(order_id)
+            if order is None:
                 raise NotFoundError()
-            order = await uow.orders.lock(payment.order_id)
-            assert order is not None
-            if payment.status is PaymentStatus.SUCCEEDED:
-                return PaymentOutcome(order=order, payment=payment, already_processed=True)
-            if not event.succeeded:
-                payment.status = PaymentStatus.CANCELLED
-                payment.raw = {**payment.raw, "event": event.raw}
-                await uow.commit()
-                return PaymentOutcome(order=order, payment=payment)
-            if event.amount_tiyin != payment.amount_tiyin:
-                raise ConflictError("payment_amount_mismatch")
+            receipt = await uow.receipts.pending_for_order(order.id)
+            if order.status is not OrderStatus.PENDING_REVIEW or receipt is None:
+                latest = await uow.receipts.latest_for_order(order.id)
+                return ReviewResult(order, latest, handled=False, reviewer_id=order.reviewed_by)
 
-            payment.status = PaymentStatus.SUCCEEDED
-            payment.completed_at = now
-            payment.raw = {**payment.raw, "event": event.raw}
-            outcome = PaymentOutcome(order=order, payment=payment)
+            receipt.status = ReceiptStatus.APPROVED
+            receipt.reviewed_by = admin_id
+            receipt.reviewed_at = now
+            order.reviewed_by = admin_id
+            order.reviewed_at = now
+            payment = Payment(
+                order_id=order.id,
+                provider=MANUAL_PROVIDER,
+                method=PaymentMethod.CARD,
+                external_id=f"receipt-{receipt.id}",
+                amount_tiyin=order.total_tiyin,
+                status=PaymentStatus.SUCCEEDED,
+                raw={"receipt_id": receipt.id, "card": order.card_snapshot, "by": admin_id},
+                completed_at=now,
+            )
+            uow.payments.add(payment)
+            outcome = await self._mark_paid(uow, order, payment, settings, now)
+            uow.audit.record(
+                admin_id, "payment.approve", "order", order.id, {"receipt": receipt.id}
+            )
+            await uow.commit()
+            receipt.order = order
 
-            if order.status in (OrderStatus.PAID, OrderStatus.DELIVERED):
-                # A second successful payment for an already-paid order: needs a refund.
-                log.warning("payment.duplicate", order_id=order.id, payment_id=payment.id)
-                await uow.commit()
-                outcome.already_processed = True
-                return outcome
+        log.info(
+            "payment.approved",
+            order_id=order.id,
+            admin_id=admin_id,
+            delivered=outcome.delivery is not None,
+            bitrefill=outcome.bitrefill,
+        )
+        await self._run_hooks(outcome)
+        return ReviewResult(order, receipt, handled=True, reviewer_id=admin_id, outcome=outcome)
 
-            late = order.status is not OrderStatus.PENDING
-            order.status = OrderStatus.PAID
-            order.paid_at = now
-            order.payment_method = payment.method
-            if late:
-                log.warning("payment.late", order_id=order.id)
+    async def reject(self, order_id: int, reason: str, *, admin_id: int) -> ReviewResult:
+        """The receipt does not prove a payment. The customer may send a new one."""
+        reason = reason.strip()[:500]
+        if not reason:
+            raise ValidationError("reason_required")
+        settings = await self.runtime.get()
+        now = self.clock()
+        async with self.uow() as uow:
+            order = await uow.orders.lock(order_id)
+            if order is None:
+                raise NotFoundError()
+            receipt = await uow.receipts.pending_for_order(order.id)
+            if order.status is not OrderStatus.PENDING_REVIEW or receipt is None:
+                latest = await uow.receipts.latest_for_order(order.id)
+                return ReviewResult(order, latest, handled=False, reviewer_id=order.reviewed_by)
+            receipt.status = ReceiptStatus.REJECTED
+            receipt.reviewed_by = admin_id
+            receipt.reviewed_at = now
+            receipt.reject_reason = reason
+            order.status = OrderStatus.REJECTED
+            order.reject_reason = reason
+            order.reviewed_by = admin_id
+            order.reviewed_at = now
+            # A fresh window to send a correct receipt (or to cancel).
+            order.expires_at = now + timedelta(minutes=settings.order_expiry_minutes)
+            uow.audit.record(admin_id, "payment.reject", "order", order.id, {"receipt": receipt.id})
+            await uow.commit()
+            receipt.order = order
+        log.info("payment.rejected", order_id=order.id, admin_id=admin_id)
+        return ReviewResult(order, receipt, handled=True, reviewer_id=admin_id)
 
-            if order.promo_code_id:
-                await uow.promo.redeem(order.promo_code_id, order.user_id, order.id)
+    async def due_receipt_reminders(self) -> list[Receipt]:
+        """Receipts waiting longer than the configured interval (marks them reminded)."""
+        settings = await self.runtime.get()
+        now = self.clock()
+        before = now - timedelta(minutes=settings.receipt_reminder_minutes)
+        async with self.uow() as uow:
+            receipts = list(await uow.receipts.waiting_since(before))
+            for receipt in receipts:
+                receipt.reminded_at = now
+            await uow.commit()
+        return receipts
 
-            delivery = await self.delivery.deliver(uow, order)
-            product = await uow.products.get(order.product_id, for_update=True)
-            assert product is not None
-            if delivery is None:
-                outcome.needs_manual_delivery = True
-            else:
-                outcome.delivery = delivery
-                order.status = OrderStatus.DELIVERED
-                order.delivered_at = now
-                outcome.subscription = await self._subscribe(uow, order, product, now)
-            product.sold_count += 1
+    # ------------------------------------------------------------------ paid core
 
-            user = await uow.users.get(order.user_id)
-            if user is not None and user.referrer_id:
-                points = settings.referral_points_purchase
-                if await award_referral(
-                    uow,
-                    referrer_id=user.referrer_id,
-                    referee_id=user.id,
-                    kind=ReferralKind.PURCHASE,
-                    points=points,
-                    order_id=order.id,
-                ):
-                    outcome.referrer_id, outcome.referrer_points = user.referrer_id, points
+    async def _mark_paid(
+        self,
+        uow: UnitOfWork,
+        order: Order,
+        payment: Payment,
+        settings: RuntimeSettings,
+        now: datetime,
+    ) -> PaymentOutcome:
+        """Order is paid: promo, referral, stats, then the product's delivery provider."""
+        outcome = PaymentOutcome(order=order, payment=payment)
+        order.status = OrderStatus.PAID
+        order.paid_at = now
+        order.payment_method = payment.method
+        if order.promo_code_id:
+            await uow.promo.redeem(order.promo_code_id, order.user_id, order.id)
 
+        product = await uow.products.get(order.product_id, for_update=True)
+        assert product is not None
+        provider = self.providers[product.delivery_type]
+        delivery = await provider.deliver(uow, order)
+        if delivery is not None:
+            outcome.subscription = await self.complete(uow, order, product, delivery, now)
+            outcome.delivery = delivery
+        elif product.delivery_type is DeliveryType.BITREFILL:
+            order.status = OrderStatus.DELIVERING
+            outcome.bitrefill = True
+        elif product.delivery_type is DeliveryType.STOCK:
+            order.status = OrderStatus.NEEDS_ATTENTION
+            order.attention_reason = "out_of_stock"
+            outcome.attention = "out_of_stock"
+        else:
+            outcome.needs_manual_delivery = True
+        product.sold_count += 1
+
+        user = await uow.users.get(order.user_id)
+        if user is not None and user.referrer_id:
+            points = settings.referral_points_purchase
+            if await award_referral(
+                uow,
+                referrer_id=user.referrer_id,
+                referee_id=user.id,
+                kind=ReferralKind.PURCHASE,
+                points=points,
+                order_id=order.id,
+            ):
+                outcome.referrer_id, outcome.referrer_points = user.referrer_id, points
+
+        if product.delivery_type is DeliveryType.STOCK:
             stock_left = (await uow.products.stock_counts([product.id])).get(product.id, 0)
             outcome.stock_left = stock_left
             outcome.low_stock = stock_left <= product.low_stock_threshold
-            await uow.commit()
-            order.product = product
-            if user is not None:
-                order.user = user
+        order.product = product
+        if user is not None:
+            order.user = user
+        return outcome
 
-        log.info(
-            "payment.succeeded",
-            order_id=order.id,
-            provider=event.provider,
-            delivered=outcome.delivery is not None,
-        )
+    async def complete(
+        self, uow: UnitOfWork, order: Order, product: Product, delivery: Delivery, now: datetime
+    ) -> Subscription:
+        """Store what the customer received (encrypted) and mark the order delivered."""
+        order.delivery_enc = self.box.encrypt(delivery.credentials)
+        order.status = OrderStatus.DELIVERED
+        order.delivered_at = now
+        order.attention_reason = None
+        return await create_subscription(uow, order, product, now)
+
+    async def _run_hooks(self, outcome: PaymentOutcome) -> None:
         for hook in self.post_payment_hooks:
             try:
                 await hook(outcome)
             except Exception:
-                log.exception("post_payment_hook.failed", order_id=order.id)
-        return outcome
+                log.exception("post_payment_hook.failed", order_id=outcome.order.id)
 
     async def remember_message(self, order_id: int, user_id: int, message_id: int) -> None:
-        """Remember which chat message shows this order, so it can be updated when paid."""
+        """Remember which chat message shows this order, so its buttons can be retired."""
         async with self.uow() as uow:
             order = await uow.orders.get_for_user(order_id, user_id)
             if order is not None and order.bot_message_id != message_id:
@@ -402,6 +538,10 @@ class CheckoutService:
     async def find_order(self, raw: str, user_id: int) -> Order:
         return await self.get_order(OrderId.parse(raw).value, user_id)
 
+    async def latest_receipt(self, order_id: int) -> Receipt | None:
+        async with self.uow() as uow:
+            return await uow.receipts.latest_for_order(order_id)
+
     async def history(
         self, user_id: int, *, status: str | None = None, page: int = 1, per_page: int = 6
     ) -> Page[Order]:
@@ -416,43 +556,40 @@ class CheckoutService:
         return Page(list(items), total, page, per_page)
 
     async def delivered(self, order_id: int, user_id: int) -> DeliveredOrder:
-        """Re-show a delivered order of the user: credentials and subscription."""
+        """Re-show a delivered order of the user: what was delivered and the subscription."""
         async with self.uow() as uow:
             order = await uow.orders.get_for_user(order_id, user_id)
             if order is None or order.status is not OrderStatus.DELIVERED:
                 raise NotFoundError("order_not_found", order_id=str(OrderId(order_id)))
+            sub = await uow.subscriptions.by_order(order.id)
+            if order.delivery_enc:
+                text = self.box.decrypt(order.delivery_enc)
+                return DeliveredOrder(order, Delivery(text, order.product.delivery_type), sub)
             item = await uow.stock.reserved_for(order.id)
             if item is None or item.status is not StockStatus.SOLD:
                 raise NotFoundError()
-            sub = await uow.subscriptions.by_order(order.id)
-            payment = await uow.payments.latest_for_order(order.id)
-            test_mode = payment is None or self.payments.by_name(payment.provider).is_test
             return DeliveredOrder(
-                order=order,
-                delivery=Delivery(self.box.decrypt(item.payload_enc), item.id, test_mode),
-                subscription=sub,
+                order,
+                Delivery(self.box.decrypt(item.payload_enc), DeliveryType.STOCK, item.id),
+                sub,
             )
-
-    async def payment_of_user(self, payment_id: int, user_id: int) -> Payment:
-        async with self.uow() as uow:
-            payment = await uow.payments.get(payment_id)
-            if payment is None or await uow.orders.get_for_user(payment.order_id, user_id) is None:
-                raise NotFoundError()
-            return payment
 
     # ------------------------------------------------------------------ internals
 
-    async def _pending_locked(self, uow: UnitOfWork, order_id: int, user_id: int) -> Order:
+    async def _open_locked(self, uow: UnitOfWork, order_id: int, user_id: int) -> Order:
+        """The user's order, locked, if it still accepts a receipt (expires it if late)."""
         order = await uow.orders.lock(order_id)
         if order is None or order.user_id != user_id:
             raise NotFoundError("order_not_found", order_id=str(OrderId(order_id)))
-        if order.status is OrderStatus.PENDING and order.expires_at <= self.clock():
+        if order.status in OPEN_STATUSES and order.expires_at <= self.clock():
             await self._close(uow, order, OrderStatus.EXPIRED, self.clock())
             await uow.commit()
             raise OrderExpiredError()
         if order.status is OrderStatus.EXPIRED:
             raise OrderExpiredError()
-        if order.status is not OrderStatus.PENDING:
+        if order.status is OrderStatus.PENDING_REVIEW:
+            raise ConflictError("order_under_review")
+        if not order.status.accepts_receipt:
             raise ConflictError("order_not_payable")
         return order
 
@@ -461,32 +598,6 @@ class CheckoutService:
         order.status = status
         order.cancelled_at = now
         await uow.stock.release(order.id)
-
-    @staticmethod
-    async def _subscribe(
-        uow: UnitOfWork, order: Order, product: Product, now: datetime
-    ) -> Subscription:
-        starts_at = now
-        auto_renew = order.auto_renew
-        if order.renewal_of_id:
-            previous = await uow.subscriptions.get(order.renewal_of_id, for_update=True)
-            if previous is not None:
-                if previous.status is SubscriptionStatus.ACTIVE and previous.expires_at > now:
-                    starts_at = previous.expires_at
-                previous.renewed_by_order_id = order.id
-                auto_renew = auto_renew or previous.auto_renew
-                # The old subscription is superseded; reminders move to the new one.
-                previous.reminded_1d = previous.reminded_3d = True
-        sub = Subscription(
-            user_id=order.user_id,
-            product_id=product.id,
-            order_id=order.id,
-            status=SubscriptionStatus.ACTIVE,
-            starts_at=starts_at,
-            expires_at=starts_at + timedelta(days=product.duration_days),
-            auto_renew=auto_renew,
-        )
-        uow.subscriptions.add(sub)
-        await uow.flush()
-        sub.product = product
-        return sub
+        for receipt in await uow.receipts.for_order(order.id):
+            if receipt.status is ReceiptStatus.PENDING:
+                receipt.status = ReceiptStatus.SUPERSEDED

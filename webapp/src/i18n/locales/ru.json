@@ -36,9 +36,7 @@
     "close": "Закрыть",
     "back": "Назад",
     "more": "Показать ещё",
-    "send": "Отправить",
-    "test_mode": "ТЕСТОВЫЙ РЕЖИМ",
-    "test_mode_hint": "Платежи в тестовом режиме — реальные деньги не списываются."
+    "send": "Отправить"
   },
   "home": {
     "greeting": "Привет, {{name}}!",
@@ -101,20 +99,22 @@
   "order": {
     "title": "Заказ {{id}}",
     "status": {
-      "pending": "Ожидает оплаты",
+      "awaiting_payment": "Ожидает оплаты",
+      "pending_review": "Чек на проверке",
       "paid": "Оплачен",
+      "delivering": "Готовится",
       "delivered": "Выдан",
-      "cancelled": "Отменён",
+      "rejected": "Чек отклонён",
       "expired": "Истёк",
-      "refunded": "Возвращён"
+      "cancelled": "Отменён",
+      "needs_attention": "Готовится",
+      "refunded": "Возврат"
     },
     "price": "Цена",
     "discount": "Скидка",
     "total": "Итого",
     "promo": "Промокод",
     "remove_promo": "Убрать",
-    "method": "Способ оплаты",
-    "pay": "Оплатить {{amount}}",
     "expires_in": "Заказ будет отменён через {{time}}",
     "expired_hint": "Время на оплату истекло. Выберите товар заново.",
     "cancel": "Отменить заказ",
@@ -128,22 +128,25 @@
     "renewal": "Продление",
     "created": "Создан",
     "paid_at": "Оплачен",
-    "auto_renew_on": "Автопродление включено"
-  },
-  "pay": {
-    "title": "Оплата",
-    "test_banner": "Это тестовый платёж. Реальные деньги не списываются.",
-    "amount": "Сумма к оплате",
-    "order": "Заказ",
-    "merchant": "Получатель",
-    "confirm": "Подтвердить оплату",
-    "cancel": "Отменить",
-    "success": "Оплата получена!",
-    "success_hint": "Товар выдан — данные также отправлены в бот.",
-    "open_order": "Открыть заказ",
-    "already_paid": "Этот платёж уже проведён",
-    "cancelled": "Платёж отменён",
-    "card": "Тестовая карта"
+    "auto_renew_on": "Автопродление включено",
+    "pay_to_card": "Переведите на эту карту",
+    "copy_card": "Скопировать номер карты",
+    "copy_amount": "Скопировать сумму",
+    "amount_exact": "Точная сумма",
+    "no_card": "Карта для оплаты не найдена. Создайте заказ заново.",
+    "send_receipt": "Отправить чек",
+    "send_new_receipt": "Отправить новый чек",
+    "receipt_uploading": "Отправляем…",
+    "receipt_hint": "Фото (скриншот) или PDF, до 10 МБ.",
+    "receipt_too_large": "Файл слишком большой (до 10 МБ).",
+    "receipt_sent": "Чек получен, администратор проверяет",
+    "receipt_rejected": "Чек отклонён",
+    "under_review": "Чек получен, администратор проверяет",
+    "under_review_hint": "Заказ {{id}}. После подтверждения товар придёт в бот и на эту страницу.",
+    "receipt_sent_at": "Отправлен: {{time}}",
+    "paid_title": "Оплата подтверждена",
+    "preparing": "Ваш заказ готовится и скоро будет выдан.",
+    "refunded_hint": "Оплата возвращена. Если есть вопросы — напишите в поддержку."
   },
   "orders": {
     "title": "Мои заказы",
@@ -247,7 +250,12 @@
   },
   "errors": {
     "not_found": "Не найдено",
-    "title": "Ошибка"
+    "title": "Ошибка",
+    "bitrefill_api_down": "Bitrefill не отвечает.",
+    "bitrefill_unauthorized": "Неверный ключ Bitrefill.",
+    "bitrefill_forbidden": "Bitrefill отказал в доступе.",
+    "bitrefill_rate_limited": "Лимит запросов Bitrefill — попробуйте позже.",
+    "bitrefill_no_api_key": "Ключ Bitrefill не задан."
   },
   "theme": {
     "system": "Система",
@@ -291,7 +299,8 @@
       "settings": "Настройки",
       "admins": "Администраторы",
       "audit": "Журнал действий",
-      "shop": "Вернуться в магазин"
+      "shop": "Вернуться в магазин",
+      "payments": "Платежи"
     },
     "roles": {
       "super_admin": "Супер-админ",
@@ -300,12 +309,16 @@
       "none": "Нет"
     },
     "order_status": {
-      "pending": "Ждёт оплаты",
       "paid": "Оплачен",
       "delivered": "Выдан",
       "cancelled": "Отменён",
       "expired": "Истёк",
-      "refunded": "Возврат"
+      "refunded": "Возврат",
+      "awaiting_payment": "Ожидает оплаты",
+      "pending_review": "Чек на проверке",
+      "delivering": "Выдаётся",
+      "rejected": "Чек отклонён",
+      "needs_attention": "Требует внимания"
     },
     "review_status": {
       "pending": "На модерации",
@@ -359,7 +372,11 @@
       "top": "Топ продаж (30 дней)",
       "no_sales": "Пока нет продаж",
       "low_stock": "Мало на складе",
-      "stock_ok": "Всего достаточно"
+      "stock_ok": "Всего достаточно",
+      "bitrefill_balance": "Баланс Bitrefill",
+      "balance_low": "Мало средств — пополните",
+      "attn_review": "Чеки на проверку",
+      "attn_needs_attention": "Заказы с остановленной выдачей"
     },
     "orders": {
       "search": "BOT-123, ID или @username",
@@ -387,7 +404,13 @@
       "sheet_note": "Заметка",
       "credentials": "Данные для входа",
       "credentials_hint": "Клиент получит защищённое сообщение, подписка начнётся.",
-      "refund_hint": "Деньги возвращаются вне бота; здесь возврат фиксируется и подписка отключается."
+      "refund_hint": "Деньги возвращаются вне бота; здесь возврат фиксируется и подписка отключается.",
+      "attention": "Выдача остановилась",
+      "retry": "Повторить",
+      "retry_force_confirm": "Возможно, эта покупка уже прошла в Bitrefill. Вы проверили кабинет Bitrefill? «OK» — всё равно купить заново.",
+      "purchase_status": "Статус покупки",
+      "invoice_status": "Статус инвойса",
+      "attempts": "Попыток"
     },
     "products": {
       "new": "Новый товар",
@@ -425,7 +448,8 @@
       "add_n_few": "Добавить {{count}}",
       "add_n_many": "Добавить {{count}}",
       "add_n_other": "Добавить {{count}}",
-      "stock_added": "Добавлено: {{added}}, дубликатов: {{duplicates}}"
+      "stock_added": "Добавлено: {{added}}, дубликатов: {{duplicates}}",
+      "delivery_type": "Способ выдачи"
     },
     "users": {
       "search": "Имя, @username, телефон или ID",
@@ -543,6 +567,124 @@
     },
     "audit": {
       "empty": "Записей пока нет"
+    },
+    "edit": "Изменить",
+    "deleted": "Удалено",
+    "delivery": {
+      "stock": "Склад",
+      "bitrefill": "Bitrefill",
+      "manual": "Вручную",
+      "stock_hint": "Выдаётся автоматически из добавленных логинов/кодов.",
+      "bitrefill_hint": "После оплаты покупается автоматически с баланса Bitrefill.",
+      "manual_hint": "После оплаты админ вводит данные в панели или в боте."
+    },
+    "payments": {
+      "filter": {
+        "pending": "Ожидают",
+        "approved": "Подтверждённые",
+        "rejected": "Отклонённые",
+        "history": "История"
+      },
+      "status": {
+        "pending": "На проверке",
+        "approved": "Подтверждён",
+        "rejected": "Отклонён",
+        "superseded": "Устарел"
+      },
+      "search": "BOT-123 или ID пользователя",
+      "empty": "Нет чеков на проверку",
+      "empty_history": "Пока ничего нет",
+      "approve": "Подтвердить",
+      "reject": "Отклонить",
+      "reject_title": "Причина отказа",
+      "custom_reason": "Другая причина",
+      "custom_hint": "Этот текст получит клиент.",
+      "approved_ok": "{{id}} подтверждён",
+      "rejected_ok": "{{id}} отклонён, клиент уведомлён",
+      "already": "Уже рассмотрен: {{name}} ({{status}})",
+      "card": "Карта",
+      "receipt": "Чек об оплате",
+      "receipts": "Чеки",
+      "no_file": "Нет файла",
+      "zoom": "Увеличить",
+      "reject_reason": "Причина отказа"
+    },
+    "reject_reason": {
+      "amount": "Сумма не совпадает",
+      "unreadable": "Чек нечитаемый",
+      "not_received": "Оплата не поступила",
+      "duplicate": "Этот чек уже отправляли"
+    },
+    "attention_reason": {
+      "out_of_stock": "закончился склад",
+      "balance_too_low": "мало средств на балансе Bitrefill",
+      "unavailable_product": "товар недоступен в Bitrefill",
+      "api_down": "Bitrefill не отвечает",
+      "unauthorized": "неверный ключ Bitrefill",
+      "forbidden": "Bitrefill отказал в доступе",
+      "rate_limited": "лимит запросов Bitrefill",
+      "uncertain": "статус покупки неизвестен — проверьте в Bitrefill",
+      "bad_request": "Bitrefill отклонил запрос",
+      "no_api_key": "ключ Bitrefill не задан",
+      "not_linked": "товар не привязан к Bitrefill",
+      "bitrefill_failed": "Bitrefill не выполнил заказ",
+      "delivery_timeout": "Bitrefill долго не выдаёт",
+      "redemption_missing": "Bitrefill не вернул код — возьмите его в Bitrefill"
+    },
+    "cards": {
+      "title": "Карты для оплаты",
+      "add": "Добавить карту",
+      "edit": "Изменить карту",
+      "number": "Номер карты",
+      "holder": "Владелец",
+      "type": "Тип",
+      "bank": "Банк",
+      "primary": "Основная",
+      "active": "Активна",
+      "disabled": "Отключена",
+      "none": "Нет активной карты — клиенты не могут оформить заказ!",
+      "delete_confirm": "Удалить карту {{card}}?"
+    },
+    "pay_settings": {
+      "title": "Настройки оплаты",
+      "order_expiry_minutes": "Срок оплаты (мин)",
+      "order_expiry_hint": "Если чек не прислан за это время, заказ отменяется (минимум 5).",
+      "receipt_reminder_minutes": "Напоминание о чеке (мин)",
+      "receipt_reminder_hint": "Если чек ждёт дольше, админам придёт напоминание.",
+      "card_rotation": "Чередовать карты",
+      "card_rotation_hint": "Если выключено, всегда показывается основная карта.",
+      "instructions": "Инструкция по оплате",
+      "bitrefill_low_balance": "Bitrefill: порог низкого баланса (USD)",
+      "bitrefill_low_balance_hint": "Если баланс ниже, супер-админы получат предупреждение.",
+      "usd_uzs_rate": "Курс USD (сум)",
+      "usd_uzs_hint": "Только для расчёта маржи. 0 — не показывать."
+    },
+    "bitrefill": {
+      "key": "API-ключ",
+      "key_hint": "Bitrefill → Settings → Personal API. Ключ хранится зашифрованным и больше не показывается.",
+      "no_key": "Не задан",
+      "source_db": "сохранён в панели",
+      "source_env": "из файла .env",
+      "updated": "Обновлён: {{date}}",
+      "set": "Задать ключ",
+      "replace": "Заменить ключ",
+      "remove": "Удалить",
+      "remove_confirm": "Удалить ключ из панели? (если ключ есть в .env, будет работать он)",
+      "test": "Проверить подключение",
+      "test_ok": "Подключение работает. Баланс: {{balance}}",
+      "saved": "Ключ сохранён",
+      "hint": "Новый ключ начинает работать сразу, перезапуск не нужен.",
+      "search": "Поиск в каталоге Bitrefill",
+      "country": "Страна",
+      "nothing": "Ничего не найдено",
+      "out": "Нет в наличии",
+      "range": "Произвольная сумма: {{min}}–{{max}} {{currency}}",
+      "not_linked": "Товар ещё не привязан — найдите его и выберите номинал.",
+      "unlink": "Отвязать",
+      "cost": "Себестоимость",
+      "our_price": "Наша цена",
+      "margin": "Маржа",
+      "set_rate": "Укажите курс"
     }
   }
 }

@@ -32,6 +32,7 @@ from pro_service.bot.middlewares.throttling import ThrottlingMiddleware
 from pro_service.bot.notifier import Notifier
 from pro_service.bot.routers import errors
 from pro_service.bot.routers.admin import panel as admin_panel
+from pro_service.bot.routers.admin import payments as admin_payments
 from pro_service.bot.routers.admin import support as admin_support
 from pro_service.bot.routers.user import (
     catalog,
@@ -85,6 +86,7 @@ def build_dispatcher(
     dp.include_router(errors.router)
     dp.include_router(start.router)
     dp.include_router(admin_support.router)
+    dp.include_router(admin_payments.router)
     dp.include_router(admin_panel.router)
 
     main = Router(name="main")
@@ -166,7 +168,9 @@ async def main() -> None:
     services = Services.build(container)
     bot = create_bot(settings)
     notifier = Notifier(bot, services)
-    services.checkout.post_payment_hooks.append(notifier.on_payment)
+    # The customer hears «payment confirmed» before any delivery step reports back.
+    services.checkout.post_payment_hooks.insert(0, notifier.on_payment)
+    services.fulfillment.listeners.append(notifier)
     install_emoji_fallback(services, notifier)
     dp = build_dispatcher(services, notifier)
     me = await bot.me()
@@ -189,6 +193,8 @@ async def main() -> None:
             task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await task
+        with contextlib.suppress(TimeoutError):
+            await asyncio.wait_for(services.fulfillment.wait_idle(), 15)
         await bot.session.close()
         await container.close()
 

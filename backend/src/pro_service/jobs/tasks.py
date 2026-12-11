@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 
 def build_jobs(services: Services, notifier: Notifier) -> list[Job]:
     async def expire_orders() -> int:
-        """Unpaid orders past their 15-minute window: release stock, retire pay buttons."""
+        """Unpaid (or rejected) orders past their deadline: release stock, retire buttons."""
         expired = await services.checkout.expire_due()
         for order in expired:
             await notifier.on_order_expired(order)
@@ -34,11 +34,38 @@ def build_jobs(services: Services, notifier: Notifier) -> list[Job]:
             await notifier.on_subscription_ended(sub)
         return len(ended)
 
+    async def remind_receipts() -> int:
+        """Receipts nobody has reviewed for the configured number of minutes."""
+        receipts = await services.checkout.due_receipt_reminders()
+        for receipt in receipts:
+            await notifier.on_receipt_reminder(receipt)
+        return len(receipts)
+
+    async def poll_bitrefill() -> int:
+        """Purchases Bitrefill is still delivering (codes go out as soon as they are ready)."""
+        return await services.fulfillment.poll_due()
+
+    async def recover_bitrefill() -> int:
+        """A purchase left in «creating» by a crash: never repeated, an admin checks."""
+        return await services.fulfillment.recover_stale()
+
+    async def check_bitrefill_balance() -> int:
+        low = await services.bitrefill.low_balance()
+        if low is None:
+            return 0
+        settings = await services.container.runtime.get()
+        await notifier.on_low_balance(str(low.amount), low.currency, settings.bitrefill_low_balance)
+        return 1
+
     async def backup() -> str:
         return (await run_backup(services.container.settings)).name
 
     return [
         Job("expire_orders", expire_orders, every=timedelta(minutes=1)),
+        Job("remind_receipts", remind_receipts, every=timedelta(minutes=1)),
+        Job("poll_bitrefill", poll_bitrefill, every=timedelta(seconds=30), lock_seconds=120),
+        Job("recover_bitrefill", recover_bitrefill, every=timedelta(minutes=5)),
+        Job("check_bitrefill_balance", check_bitrefill_balance, every=timedelta(minutes=30)),
         Job("remind_subscriptions", remind_subscriptions, every=timedelta(minutes=15)),
         Job("expire_subscriptions", expire_subscriptions, every=timedelta(minutes=5)),
         Job("backup", backup, daily_at=time(3, 30), lock_seconds=1800),

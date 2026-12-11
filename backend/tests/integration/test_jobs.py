@@ -8,11 +8,13 @@ from sqlalchemy import select
 
 from pro_service.bot.callbacks import Sub
 from pro_service.db.models import Product, Subscription
-from pro_service.domain.enums import PaymentMethod, SubscriptionStatus
+from pro_service.domain.enums import SubscriptionStatus
 from pro_service.jobs.tasks import build_jobs
+from pro_service.services.checkout import ReceiptFile
 from pro_service.services.subscriptions import SubscriptionService
 
 from .conftest import World
+from .support import ADMIN_ID
 from .test_bot_flows import Harness, harness  # noqa: F401
 
 pytestmark = pytest.mark.integration
@@ -22,9 +24,8 @@ async def _paid_subscription(world: World, uid: int = 1, days: int = 30) -> Subs
     await world.user(uid)
     product = await world.product(days=days, stock=3)
     order = await world.checkout.create_order(uid, product.id)
-    payment = await world.checkout.start_payment(order.id, uid, PaymentMethod.PAYME)
-    outcome = await world.checkout.demo_confirm(payment.external_id, uid)
-    assert outcome.subscription is not None
+    outcome = (await world.pay(order)).outcome
+    assert outcome is not None and outcome.subscription is not None
     return outcome.subscription
 
 
@@ -65,8 +66,7 @@ async def test_renewed_subscription_ends_silently(world: World) -> None:
     sub = await _paid_subscription(world)
     subs = SubscriptionService(world.uow, world.checkout, clock=world.clock)
     renewal = await subs.renew(sub.id, 1)
-    payment = await world.checkout.start_payment(renewal.id, 1, PaymentMethod.CLICK)
-    await world.checkout.demo_confirm(payment.external_id, 1)
+    await world.pay(renewal)
 
     world.clock.advance(days=29, hours=1)
     assert await subs.due_reminders() == []  # the renewed period starts later
@@ -91,8 +91,9 @@ async def test_job_messages(harness: Harness) -> None:  # noqa: F811
     assert edits[-1].reply_markup is not None
     assert edits[-1].reply_markup.inline_keyboard[0][0].callback_data == f"p:{product.id}:0:1"
 
-    payment = await h.services.checkout.start_payment(order.id, 7300, PaymentMethod.PAYME)
-    outcome = await h.services.checkout.demo_confirm(payment.external_id, 7300)
+    await h.services.checkout.submit_receipt(order.id, 7300, ReceiptFile(kind="photo", file_id="f"))
+    outcome = (await h.services.checkout.approve(order.id, admin_id=ADMIN_ID)).outcome
+    assert outcome is not None
     sub = outcome.subscription
     assert sub is not None
     async with h.services.container.uow() as uow:
@@ -124,6 +125,23 @@ async def test_job_messages(harness: Harness) -> None:  # noqa: F811
         assert refreshed is not None and refreshed.auto_renew
 
     jobs = {job.name: job for job in build_jobs(h.services, h.notifier)}
-    assert set(jobs) == {"expire_orders", "remind_subscriptions", "expire_subscriptions", "backup"}
-    for name in ("expire_orders", "remind_subscriptions", "expire_subscriptions"):
-        assert await jobs[name].fn() == 0  # nothing due right now
+    assert set(jobs) == {
+        "expire_orders",
+        "remind_receipts",
+        "poll_bitrefill",
+        "recover_bitrefill",
+        "check_bitrefill_balance",
+        "remind_subscriptions",
+        "expire_subscriptions",
+        "backup",
+    }
+    for name in (
+        "expire_orders",
+        "remind_receipts",
+        "poll_bitrefill",
+        "recover_bitrefill",
+        "check_bitrefill_balance",
+        "remind_subscriptions",
+        "expire_subscriptions",
+    ):
+        assert await jobs[name].fn() == 0, name  # nothing due right now (and no key: no call)

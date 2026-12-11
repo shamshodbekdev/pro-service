@@ -22,7 +22,11 @@ curl -s http://127.0.0.1:8030/api/health     # {"status":"ok","database":true,"r
 
 | Job | When | What |
 |---|---|---|
-| `expire_orders` | every minute | unpaid orders after 15 min → expired, stock released, pay buttons → «Choose again» |
+| `expire_orders` | every minute | unpaid (or rejected) orders after the payment window → expired, stock released, buttons → «Choose again». Orders under review never expire |
+| `remind_receipts` | every minute | a receipt waiting longer than *receipt reminder* minutes is re-sent to admins, once |
+| `poll_bitrefill` | every 30 s | Bitrefill purchases still in progress: check, deliver the code or raise attention |
+| `recover_bitrefill` | every 5 min | a purchase stuck in «creating» for 10 min (crash mid-call) → uncertain, admins alerted |
+| `check_bitrefill_balance` | every 30 min | balance below the threshold → super admins warned (at most every 6 h) |
 | `expire_subscriptions` | every 5 min | ended subscriptions → expired, user gets «Renew now» |
 | `remind_subscriptions` | every 15 min | 3 days and 1 day before the end, once each |
 | `backup` | daily 03:30 Tashkent | `pg_dump` to `BACKUP_DIR`, rotation by `BACKUP_KEEP_DAYS` |
@@ -49,6 +53,80 @@ systemctl start pro-service-api pro-service-bot
 Copy the backup directory off the server regularly; a backup on the same disk does not
 survive losing the disk.
 
+## Going live: payments and delivery
+
+### Payment cards (super admin)
+
+Admin panel → **Settings → Payment cards → Add card**: number, holder name as on the
+card, type (HUMO/UZCARD/VISA…), bank, *Primary*. Lists show only the last four digits.
+Without an active card customers cannot order ("payments temporarily unavailable").
+With several cards either the primary one is shown, or, with *Rotate cards* on, the
+least recently used. Each order keeps the card it showed, so editing or disabling a card
+never changes what a customer was told. Disable a card rather than delete it while orders
+that show it are still open.
+
+*Payment settings* in the same page: payment window (default 30 min), receipt
+reminder interval, the instruction text in uz/ru/en, the Bitrefill low-balance
+threshold and the USD rate used only for the margin estimate.
+
+### Reviewing receipts (admin)
+
+Every admin gets the receipt in the bot with ✅ Approve / ❌ Reject. The same queue is
+in the panel → **Payments**; the menu badge shows how many wait. Check the money in the
+bank app **before** approving. The first decision wins: other admins' copies change to
+«Approved — name», and a late click only shows who decided. Reject asks for a reason
+(quick picks or your own text). The customer gets it in their language and can send a
+new receipt or cancel.
+
+### Bitrefill key (super admin)
+
+Panel → **Settings → Bitrefill → Set key**: paste the Personal API key (Bitrefill →
+Settings → Personal API). It is stored Fernet-encrypted, shown only as `••••abcd`, and
+works at once in the API and the bot, with no restart. **Test connection** does a ping
+and a balance check (read-only). **Replace key** overwrites it. **Remove** falls back to
+`BITREFILL_API_KEY` from `.env`, if set. Setting and removing are in the audit log,
+without the key. The balance shows on the dashboard and turns red below the threshold.
+
+### Linking products and delivery types (admin)
+
+Panel → **Products → product → Delivery type**:
+
+* **Stock**: credentials from the encrypted stock you upload (as before).
+* **Bitrefill**: search the catalog (name, optionally a two-letter country), pick the
+  product and the package or denomination. The card shows Bitrefill's cost, our price in
+  so'm and, if a USD rate is set, the margin. Our price is never changed automatically.
+  Save. A Bitrefill product without a link cannot be saved.
+* **Manual**: after approval admins get «Manual delivery needed» with a *Deliver*
+  button; type the credentials in the bot or in the panel (order → Deliver).
+
+Products with Bitrefill or manual delivery are always shown as available.
+
+### Orders that need attention
+
+Delivery that could not finish sets the order to **needs attention**. The customer gets
+one calm «your order is being prepared» message; admins get the reason and
+🔄 *Retry*, *Deliver*, *Refund*:
+
+| Reason | What to do |
+|---|---|
+| Bitrefill balance too low | top up on Bitrefill, then *Retry* (the failed attempt bought nothing) |
+| product unavailable on Bitrefill | *Deliver* by hand, or link another package and *Retry* |
+| Bitrefill not answering / rate limit | wait a few minutes, *Retry* |
+| purchase state unknown | **check the Bitrefill account first** (Orders/Invoices). If the purchase exists, copy the code and *Deliver*; if not, *Retry* → «Buy again anyway» |
+| Bitrefill taking too long | the invoice exists: *Retry* only checks it again, never buys twice |
+| out of stock | upload stock, then *Retry* |
+| no key / not linked | set the key or link the product, then *Retry* |
+
+*Refund* only records that the money went back (send it from the bank app yourself). It
+cancels the subscription and is audited. An order still delivering cannot be refunded.
+
+### Removing Stage-1 demo data
+
+`pro-service cleanup-demo --dry-run` reports what would go; without `--dry-run` it
+removes, in one transaction, orders paid by the demo provider (with their payments,
+subscriptions, reviews, promo uses and referral points), seeded demo stock and the old
+test-mode emoji. Users, admins, the catalog, settings and real orders stay. Back up first.
+
 ## Common tasks
 
 | Task | Command |
@@ -58,7 +136,8 @@ survive losing the disk.
 | Check premium emoji | `pro-service emoji-check --send <telegram-id>` |
 | What Telegram has registered (webhook, queue, last error, menu button) | `pro-service bot-status` |
 | Public smoke test | `deploy/smoke.sh https://<DOMAIN>` |
-| Live payments | Stage 2: Payme and Click are placeholders, so `PAYMENT_MODE=live` is refused at start |
+| Live Payme/Click | Stage 2: placeholders, so `PAYMENT_MODE=live` is refused at start; card transfer (`manual`) is the production mode |
+| Remove demo data | `pro-service cleanup-demo --dry-run`, then without `--dry-run` (after a backup) |
 
 ## Handing over to the client's bot
 

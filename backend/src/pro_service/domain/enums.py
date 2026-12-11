@@ -29,11 +29,22 @@ class AdminRole(StrEnum):
 
 
 class OrderStatus(StrEnum):
-    PENDING = "pending"
+    """Order lifecycle (ADR-0015).
+
+    awaiting_payment → pending_review → paid → delivering → delivered, with the side
+    exits rejected (receipt refused, a new one can be sent), expired, cancelled,
+    needs_attention (delivery failed, an admin decides) and refunded.
+    """
+
+    AWAITING_PAYMENT = "awaiting_payment"
+    PENDING_REVIEW = "pending_review"
     PAID = "paid"
+    DELIVERING = "delivering"
     DELIVERED = "delivered"
+    REJECTED = "rejected"
     EXPIRED = "expired"
     CANCELLED = "cancelled"
+    NEEDS_ATTENTION = "needs_attention"
     REFUNDED = "refunded"
 
     @property
@@ -45,10 +56,66 @@ class OrderStatus(StrEnum):
             OrderStatus.REFUNDED,
         }
 
+    @property
+    def accepts_receipt(self) -> bool:
+        """The customer may (re)send a payment receipt."""
+        return self in {OrderStatus.AWAITING_PAYMENT, OrderStatus.REJECTED}
+
+    @property
+    def is_paid(self) -> bool:
+        """Money was confirmed by an admin (counts as revenue)."""
+        return self in {
+            OrderStatus.PAID,
+            OrderStatus.DELIVERING,
+            OrderStatus.DELIVERED,
+            OrderStatus.NEEDS_ATTENTION,
+        }
+
+
+PAID_STATUSES = (
+    OrderStatus.PAID,
+    OrderStatus.DELIVERING,
+    OrderStatus.DELIVERED,
+    OrderStatus.NEEDS_ATTENTION,
+)
+OPEN_STATUSES = (OrderStatus.AWAITING_PAYMENT, OrderStatus.REJECTED)
+
 
 class PaymentMethod(StrEnum):
+    CARD = "card"  # manual transfer to a card, confirmed by an admin
     PAYME = "payme"
     CLICK = "click"
+
+
+class DeliveryType(StrEnum):
+    STOCK = "stock"  # one item from the encrypted stock
+    BITREFILL = "bitrefill"  # bought through the Bitrefill API on approval
+    MANUAL = "manual"  # an admin types the credentials
+
+
+class CardType(StrEnum):
+    HUMO = "humo"
+    UZCARD = "uzcard"
+    VISA = "visa"
+    MASTERCARD = "mastercard"
+    OTHER = "other"
+
+
+class ReceiptStatus(StrEnum):
+    PENDING = "pending"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+    SUPERSEDED = "superseded"  # the order was closed before anyone reviewed it
+
+
+class PurchaseStatus(StrEnum):
+    """Our view of one Bitrefill purchase (one per order)."""
+
+    CREATING = "creating"  # POST /invoices sent, answer not stored yet: outcome unknown
+    PENDING = "pending"  # invoice exists, waiting for Bitrefill to deliver
+    COMPLETE = "complete"
+    FAILED = "failed"  # definitely not bought (or refunded by Bitrefill): safe to retry
+    UNCERTAIN = "uncertain"  # may have been bought: an admin must check before retrying
 
 
 class PaymentStatus(StrEnum):
