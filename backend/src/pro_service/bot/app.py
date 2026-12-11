@@ -31,6 +31,7 @@ from pro_service.bot.middlewares.gate import GateMiddleware
 from pro_service.bot.middlewares.throttling import ThrottlingMiddleware
 from pro_service.bot.notifier import Notifier
 from pro_service.bot.routers import errors
+from pro_service.bot.routers.admin import humo as admin_humo
 from pro_service.bot.routers.admin import panel as admin_panel
 from pro_service.bot.routers.admin import payments as admin_payments
 from pro_service.bot.routers.admin import support as admin_support
@@ -49,6 +50,7 @@ from pro_service.core.config import BotMode, Settings, get_settings
 from pro_service.core.container import Container
 from pro_service.core.logging import get_logger, setup_logging
 from pro_service.domain.enums import AdminRole, Language
+from pro_service.jobs import automation
 from pro_service.jobs.scheduler import Scheduler
 from pro_service.jobs.tasks import build_jobs
 from pro_service.services.registry import Services
@@ -87,6 +89,7 @@ def build_dispatcher(
     dp.include_router(start.router)
     dp.include_router(admin_support.router)
     dp.include_router(admin_payments.router)
+    dp.include_router(admin_humo.router)
     dp.include_router(admin_panel.router)
 
     main = Router(name="main")
@@ -177,6 +180,7 @@ async def main() -> None:
     log.info("bot.starting", username=me.username, mode=settings.bot_mode.value)
     await configure_bot(bot, services)
     broadcaster = asyncio.create_task(Broadcaster(bot, services, notifier).run_forever())
+    humo_consumer = asyncio.create_task(automation.consume_humo(services, notifier))
     scheduler = asyncio.create_task(
         Scheduler(
             container.redis, build_jobs(services, notifier), on_error=notifier.on_error
@@ -189,7 +193,7 @@ async def main() -> None:
             await bot.delete_webhook(drop_pending_updates=False)
             await dp.start_polling(bot, allowed_updates=dp.resolve_used_update_types())
     finally:
-        for task in (broadcaster, scheduler):
+        for task in (broadcaster, scheduler, humo_consumer):
             task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await task

@@ -119,6 +119,7 @@ const inbox = () => import("@/admin/pages/Inbox");
 const marketing = () => import("@/admin/pages/Marketing");
 const system = () => import("@/admin/pages/System");
 const payments = () => import("@/admin/pages/Payments");
+const PricingPage = lazyRouteComponent(() => import("@/admin/pages/Pricing"), "PricingPage");
 const DashboardPage = lazyRouteComponent(() => import("@/admin/pages/Dashboard"), "DashboardPage");
 const BroadcastPage = lazyRouteComponent(() => import("@/admin/pages/Broadcast"), "BroadcastPage");
 const AdminOrdersPage = lazyRouteComponent(orders, "OrdersPage");
@@ -253,6 +254,7 @@ const adminTree = adminRoute.addChildren([
   adminReviews,
   adminTickets,
   adminTicket,
+  adminChild("/pricing", PricingPage),
   adminChild("/promos", PromosPage),
   adminChild("/banners", BannersPage),
   adminChild("/broadcast", BroadcastPage),

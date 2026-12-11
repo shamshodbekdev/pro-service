@@ -106,7 +106,9 @@ def product_card(
         )
     else:
         lines.append(ui.t("product.price", icon=ui.e("shop.price"), price=ui.money(p.price_tiyin)))
-    if view.on_demand:
+    if view.unavailable:
+        lines.append(ui.t("product.unavailable", icon=ui.e("status.warn")))
+    elif view.on_demand:
         pass  # always available: no count to show
     elif view.in_stock:
         lines.append(ui.t("product.stock", icon=ui.e("shop.stock"), n=view.stock))

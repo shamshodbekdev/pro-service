@@ -242,6 +242,8 @@ class CardAdminOut(Model):
     is_primary: bool
     is_active: bool
     last_used_at: datetime | None
+    label: str = ""
+    auto_enabled: bool = False
 
 
 def card_admin(c: PaymentCard) -> CardAdminOut:
@@ -255,6 +257,8 @@ def card_admin(c: PaymentCard) -> CardAdminOut:
         is_primary=c.is_primary,
         is_active=c.is_active,
         last_used_at=c.last_used_at,
+        label=c.label,
+        auto_enabled=c.auto_enabled,
     )
 
 
@@ -265,6 +269,8 @@ class CardIn(BaseModel):
     bank: str = Field(default="", max_length=64)
     is_primary: bool = False
     is_active: bool = True
+    label: str = Field(default="", max_length=64)
+    auto_enabled: bool = False
 
 
 class CardNumberOut(Model):
@@ -781,15 +787,46 @@ class AuditOut(Model):
 
 # Payment settings only super admins may change (ADR-0015).
 SUPER_ADMIN_SETTINGS = {
+    # payments (ADR-0015, ADR-0018)
+    "payment_mode",
+    "listener_down_fallback",
+    "amount_offset_min",
+    "amount_offset_max",
+    "humo_bot_username",
     "order_expiry_minutes",
     "receipt_reminder_minutes",
-    "card_rotation",
+    "card_strategy",
     "payment_instructions",
+    # Bitrefill (ADR-0016)
     "bitrefill_low_balance",
-    "usd_uzs_rate",
+    "bitrefill_sync_minutes",
+    "cost_tolerance_percent",
+    "unavailable_hidden",
+    # pricing rules (ADR-0017)
+    "fx_mode",
+    "fx_manual_rates",
+    "fx_buffer_percent",
+    "fx_refresh_hours",
+    "default_markup_percent",
+    "price_rounding",
+    "price_ending",
+    "min_profit_uzs",
+    "min_profit_percent",
+}
+# Changing these recalculates markup prices at once.
+PRICING_SETTINGS = {
+    "fx_mode",
+    "fx_manual_rates",
+    "fx_buffer_percent",
+    "default_markup_percent",
+    "price_rounding",
+    "price_ending",
+    "min_profit_uzs",
+    "min_profit_percent",
 }
 
-# Settings the panel may change. Payment mode, secrets and tokens stay in .env.
+# Settings the panel may change. Only infrastructure (database, Redis, bot token,
+# encryption key) stays in .env; every business setting lives here.
 EDITABLE_SETTINGS = SUPER_ADMIN_SETTINGS | {
     "brand_name",
     "welcome_text",
@@ -802,6 +839,7 @@ EDITABLE_SETTINGS = SUPER_ADMIN_SETTINGS | {
     "custom_emoji_enabled",
     "low_stock_alerts",
     "maintenance_mode",
+    "channel_check_enabled",
 }
 
 
@@ -1013,6 +1051,8 @@ def _card_input(body: CardIn) -> CardInput:
         bank=body.bank,
         is_primary=body.is_primary,
         is_active=body.is_active,
+        label=body.label,
+        auto_enabled=body.auto_enabled,
     )
 
 
@@ -1132,9 +1172,18 @@ async def product(product_id: int, principal: SupportDep, services: ServicesDep)
 
 @router.patch("/products/{product_id}", response_model=AdminProductOut)
 async def update_product(
-    product_id: int, body: ProductIn, principal: AdminDep, services: ServicesDep
+    product_id: int,
+    body: ProductIn,
+    principal: AdminDep,
+    services: ServicesDep,
+    notifier: NotifierDep,
 ) -> AdminProductOut:
     item = await services.admin.update_product(product_id, body.changes(), admin_id=principal.id)
+    if body.bitrefill_product_id:
+        # Read the real cost and availability of the new link right away.
+        from pro_service.api.routers.admin_pricing import start_product_sync
+
+        await start_product_sync(services, notifier, product_id)
     return admin_product(item)
 
 
@@ -1469,7 +1518,7 @@ async def get_settings(principal: AdminDep, services: ServicesDep) -> dict[str, 
 
 @router.patch("/settings", response_model=dict[str, Any])
 async def update_settings(
-    body: dict[str, Any], principal: AdminDep, services: ServicesDep
+    body: dict[str, Any], principal: AdminDep, services: ServicesDep, notifier: NotifierDep
 ) -> dict[str, Any]:
     unknown = set(body) - EDITABLE_SETTINGS
     if unknown or not body:
@@ -1485,6 +1534,12 @@ async def update_settings(
     runtime = await services.container.runtime.update(body, admin_id=principal.id)
     if "custom_emoji_enabled" in body:
         services.emoji.invalidate()
+    if "humo_bot_username" in body:
+        await services.humo_board.bump_config()  # the listener reconnects to the new bot
+    if set(body) & PRICING_SETTINGS:
+        from pro_service.jobs import automation
+
+        await automation.notify_pricing(notifier, await services.pricing.reprice_all("rules"))
     return runtime.model_dump(mode="json", include=EDITABLE_SETTINGS)
 
 

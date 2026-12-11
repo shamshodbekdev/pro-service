@@ -44,7 +44,12 @@ async def render_order(
     new_message: bool = False,
 ) -> None:
     if order.status in OPEN_STATUSES:
-        screen = screens.pending_order(ui, order, await _promo(services, order))
+        screen = screens.pending_order(
+            ui,
+            order,
+            await _promo(services, order),
+            receipts=await services.checkout.receipts_allowed(order),
+        )
     else:
         can_review = await services.reviews.can_review(user.id, order.id)
         screen = screens.order_detail(ui, order, can_review=can_review, back=Hist())
@@ -109,6 +114,9 @@ async def ask_receipt(
             ui.t("order.status_label", status=screens.status_label(ui, order.status))
         )
         await render_order(query, order, ui=ui, services=services, user=user)
+        return
+    if not await services.checkout.receipts_allowed(order):
+        await query.answer(ui.t("errors.receipt_not_needed"), show_alert=True)
         return
     await query.answer()
     await state.set_state(ReceiptUpload.file)

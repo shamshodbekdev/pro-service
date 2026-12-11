@@ -101,7 +101,7 @@ def uow_factory(session_factory: async_sessionmaker[AsyncSession]) -> UowFactory
 
 
 _TABLES = (
-    "bitrefill_purchases, receipts, payment_cards, audit_log, emoji_registry, required_channels, settings, broadcasts, ticket_messages, "
+    "humo_transactions, humo_accounts, price_changes, exchange_rates, bitrefill_purchases, receipts, payment_cards, audit_log, emoji_registry, required_channels, settings, broadcasts, ticket_messages, "
     "support_tickets, referral_events, contests, reviews, subscriptions, payments, "
     "promo_redemptions, promo_code_products, stock_items, orders, promo_codes, banners, "
     "products, categories, admins, users"

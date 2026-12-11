@@ -33,6 +33,12 @@ from pro_service.db.repositories.orders import (
     PurchaseRepository,
     ReceiptRepository,
 )
+from pro_service.db.repositories.pricing import (
+    HumoAccountRepository,
+    HumoTxRepository,
+    PriceChangeRepository,
+    RateRepository,
+)
 from pro_service.db.repositories.promo import PromoRepository
 from pro_service.db.repositories.referral import ReferralRepository
 from pro_service.db.repositories.reviews import ReviewRepository
@@ -76,6 +82,10 @@ class UnitOfWork:
         self.support = SupportRepository(s)
         self.channels = ChannelRepository(s)
         self.banners = BannerRepository(s)
+        self.rates = RateRepository(s)
+        self.price_changes = PriceChangeRepository(s)
+        self.humo_accounts = HumoAccountRepository(s)
+        self.humo_tx = HumoTxRepository(s)
         return self
 
     async def __aexit__(

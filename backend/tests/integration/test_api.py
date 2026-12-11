@@ -92,6 +92,7 @@ class Api:
 
 @pytest.fixture
 async def api(
+    telegram_factory: Any,
     clean_db: None,
     db_engine: Any,
     session_factory: Any,
@@ -129,7 +130,7 @@ async def api(
         ttl=0,
         client_factory=lambda key: BitrefillClient(key, base_url=BITREFILL_URL, sleep=no_sleep),
     )
-    services = Services.build(container, keys=keys)
+    services = Services.build(container, keys=keys, telegram_factory=telegram_factory)
     session = RecordingSession()
     bot = Bot("42:TEST", session=session)
     app = create_app(settings, services=services, bot=bot)

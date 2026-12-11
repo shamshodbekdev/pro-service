@@ -53,7 +53,8 @@
       "not_linked": "mahsulot Bitrefill'ga bog'lanmagan",
       "bitrefill_failed": "Bitrefill buyurtmani bajarmadi",
       "delivery_timeout": "Bitrefill uzoq vaqt yetkazmayapti",
-      "redemption_missing": "Bitrefill kod qaytarmadi — Bitrefill'dan oling"
+      "redemption_missing": "Bitrefill kod qaytarmadi — Bitrefill'dan oling",
+      "cost_increased": "Bitrefill narxi ruxsat etilgandan ko'proq oshdi"
     },
     "retry_btn": "🔄 Qayta urinish",
     "retry_force_btn": "Baribir qayta sotib olish",
@@ -65,6 +66,37 @@
     "deliver_prompt": "Mijozga yuboriladigan ma'lumotni yozing (login/parol, kod yoki ko'rsatma):",
     "delivered_ok": "✅ {order_id} yetkazildi.",
     "bitrefill_low_balance": "💰 <b>Bitrefill balansi kam</b>: {balance} (chegara {threshold}). Balansni to'ldiring.",
-    "open_payments": "🧾 To'lovlar ({count})"
+    "open_payments": "🧾 To'lovlar ({count})",
+    "method_humo": "HUMO (avto)",
+    "buy_anyway_btn": "Yangi narxda sotib olish",
+    "humo_unmatched": "💳 <b>Aniqlanmagan to'lov</b>\n💵 <b>{amount}</b> → karta {card}\n🕒 {time}\nSabab: <b>{reason}</b>\nTaxminiy buyurtma: {suggested}",
+    "humo_reason": {
+      "currency": "valyuta so'm emas",
+      "unknown_card": "bu karta kuzatilmaydi",
+      "duplicate_payment": "buyurtma allaqachon to'langan (takroriy to'lov)",
+      "late": "buyurtma muddati tugagan (kech to'lov)",
+      "wrong_amount": "summa mos kelmadi",
+      "no_order": "bunday summali buyurtma yo'q"
+    },
+    "humo_attach_btn": "{order_id} ga biriktirish",
+    "humo_attach_other_btn": "Boshqa buyurtmaga…",
+    "humo_refunded_btn": "Qaytarildi",
+    "humo_ignore_btn": "E'tiborsiz qoldirish",
+    "humo_attach_prompt": "Buyurtma raqamini yuboring (masalan, BOT-123):",
+    "humo_attach_cancelled": "Bekor qilindi.",
+    "humo_attached": "✅ To'lov {order_id} ga biriktirildi · {admin}",
+    "humo_done": {
+      "ignored": "🚫 E'tiborsiz qoldirildi · {admin}",
+      "refunded": "↩️ Qaytarilgan deb belgilandi · {admin}",
+      "attached": "✅ Biriktirildi · {admin}",
+      "matched": "✅ Avtomatik biriktirildi"
+    },
+    "humo_already": "Bu to'lov allaqachon ko'rib chiqilgan ({admin}).",
+    "humo_up": "🟢 <b>HUMO avto to'lov ishlayapti</b> · {account}\nYangi buyurtmalar avtomatik tasdiqlanadi.",
+    "humo_down_fallback": "🔴 <b>HUMO tinglovchi ishlamayapti</b>: {error}\nYangi buyurtmalar vaqtincha chek orqali qabul qilinadi.",
+    "humo_down_blocked": "🔴 <b>HUMO tinglovchi ishlamayapti</b>: {error}\nChek orqali to'lov o'chirilgan — yangi buyurtmalar qabul qilinmayapti!",
+    "unprofitable": "📉 <b>Zararli narxlar</b> ({n} ta): qo'lda qo'yilgan narx tannarx + minimal foydadan past.\n{products}",
+    "provider_gone": "⛔️ <b>Bitrefill'da vaqtincha mavjud emas</b>: {products}",
+    "provider_back": "✅ <b>Bitrefill'da yana mavjud</b>: {products}"
   }
 }

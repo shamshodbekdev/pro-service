@@ -53,7 +53,8 @@
       "not_linked": "product not linked to Bitrefill",
       "bitrefill_failed": "Bitrefill did not fulfil the order",
       "delivery_timeout": "Bitrefill is taking too long",
-      "redemption_missing": "Bitrefill returned no code — take it from Bitrefill"
+      "redemption_missing": "Bitrefill returned no code — take it from Bitrefill",
+      "cost_increased": "the Bitrefill price rose beyond the tolerance"
     },
     "retry_btn": "🔄 Retry",
     "retry_force_btn": "Buy again anyway",
@@ -65,6 +66,37 @@
     "deliver_prompt": "Write what the customer gets (login/password, code or instructions):",
     "delivered_ok": "✅ {order_id} delivered.",
     "bitrefill_low_balance": "💰 <b>Bitrefill balance is low</b>: {balance} (threshold {threshold}). Please top up.",
-    "open_payments": "🧾 Payments ({count})"
+    "open_payments": "🧾 Payments ({count})",
+    "method_humo": "HUMO (auto)",
+    "buy_anyway_btn": "Buy at the new price",
+    "humo_unmatched": "💳 <b>Unmatched payment</b>\n💵 <b>{amount}</b> → card {card}\n🕒 {time}\nReason: <b>{reason}</b>\nLikely order: {suggested}",
+    "humo_reason": {
+      "currency": "currency is not so'm",
+      "unknown_card": "this card is not watched",
+      "duplicate_payment": "the order is already paid (duplicate payment)",
+      "late": "the order has expired (late payment)",
+      "wrong_amount": "the amount does not match",
+      "no_order": "no order with this amount"
+    },
+    "humo_attach_btn": "Attach to {order_id}",
+    "humo_attach_other_btn": "Another order…",
+    "humo_refunded_btn": "Refunded",
+    "humo_ignore_btn": "Ignore",
+    "humo_attach_prompt": "Send the order number (e.g. BOT-123):",
+    "humo_attach_cancelled": "Cancelled.",
+    "humo_attached": "✅ Payment attached to {order_id} · {admin}",
+    "humo_done": {
+      "ignored": "🚫 Ignored · {admin}",
+      "refunded": "↩️ Marked as refunded · {admin}",
+      "attached": "✅ Attached · {admin}",
+      "matched": "✅ Matched automatically"
+    },
+    "humo_already": "This payment has already been handled ({admin}).",
+    "humo_up": "🟢 <b>HUMO auto-payments are running</b> · {account}\nNew orders are confirmed automatically.",
+    "humo_down_fallback": "🔴 <b>The HUMO listener is down</b>: {error}\nNew orders temporarily use receipts.",
+    "humo_down_blocked": "🔴 <b>The HUMO listener is down</b>: {error}\nReceipts are switched off — new orders are not accepted!",
+    "unprofitable": "📉 <b>Unprofitable prices</b> ({n}): the manual price is below cost + minimum profit.\n{products}",
+    "provider_gone": "⛔️ <b>Temporarily unavailable on Bitrefill</b>: {products}",
+    "provider_back": "✅ <b>Available on Bitrefill again</b>: {products}"
   }
 }

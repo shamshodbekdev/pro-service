@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import time, timedelta
 from typing import TYPE_CHECKING
 
+from pro_service.jobs import automation
 from pro_service.jobs.backup import run_backup
 from pro_service.jobs.scheduler import Job
 
@@ -57,6 +58,20 @@ def build_jobs(services: Services, notifier: Notifier) -> list[Job]:
         await notifier.on_low_balance(str(low.amount), low.currency, settings.bitrefill_low_balance)
         return 1
 
+    async def refresh_rates() -> int:
+        """Central Bank rates every few hours (setting), then prices follow."""
+        return await automation.refresh_rates(services, notifier)
+
+    async def sync_bitrefill() -> int:
+        """Cost, availability and packages of linked products (interval is a setting)."""
+        return await automation.sync_provider(services, notifier)
+
+    async def match_humo() -> int:
+        return await automation.sweep_humo(services, notifier)
+
+    async def watch_humo() -> int:
+        return await automation.watch_listener(services, notifier)
+
     async def backup() -> str:
         return (await run_backup(services.container.settings)).name
 
@@ -66,6 +81,10 @@ def build_jobs(services: Services, notifier: Notifier) -> list[Job]:
         Job("poll_bitrefill", poll_bitrefill, every=timedelta(seconds=30), lock_seconds=120),
         Job("recover_bitrefill", recover_bitrefill, every=timedelta(minutes=5)),
         Job("check_bitrefill_balance", check_bitrefill_balance, every=timedelta(minutes=30)),
+        Job("refresh_rates", refresh_rates, every=timedelta(minutes=15)),
+        Job("sync_bitrefill", sync_bitrefill, every=timedelta(minutes=5), lock_seconds=900),
+        Job("match_humo", match_humo, every=timedelta(seconds=20)),
+        Job("watch_humo", watch_humo, every=timedelta(seconds=30)),
         Job("remind_subscriptions", remind_subscriptions, every=timedelta(minutes=15)),
         Job("expire_subscriptions", expire_subscriptions, every=timedelta(minutes=5)),
         Job("backup", backup, daily_at=time(3, 30), lock_seconds=1800),

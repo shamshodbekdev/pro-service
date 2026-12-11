@@ -40,3 +40,7 @@ class ReviewReason(StatesGroup):
 
 class ManualDelivery(StatesGroup):
     text = State()
+
+
+class HumoAttach(StatesGroup):
+    order_ref = State()  # admin types the order id an unmatched transfer belongs to

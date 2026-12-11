@@ -255,7 +255,9 @@
     "bitrefill_unauthorized": "Неверный ключ Bitrefill.",
     "bitrefill_forbidden": "Bitrefill отказал в доступе.",
     "bitrefill_rate_limited": "Лимит запросов Bitrefill — попробуйте позже.",
-    "bitrefill_no_api_key": "Ключ Bitrefill не задан."
+    "bitrefill_no_api_key": "Ключ Bitrefill не задан.",
+    "pricing_no_cost": "Себестоимость неизвестна",
+    "pricing_no_rate": "Нет курса для этой валюты"
   },
   "theme": {
     "system": "Система",
@@ -300,7 +302,8 @@
       "admins": "Администраторы",
       "audit": "Журнал действий",
       "shop": "Вернуться в магазин",
-      "payments": "Платежи"
+      "payments": "Платежи",
+      "pricing": "Цены"
     },
     "roles": {
       "super_admin": "Супер-админ",
@@ -643,7 +646,8 @@
       "active": "Активна",
       "disabled": "Отключена",
       "none": "Нет активной карты — клиенты не могут оформить заказ!",
-      "delete_confirm": "Удалить карту {{card}}?"
+      "delete_confirm": "Удалить карту {{card}}?",
+      "label": "Название (необязательно)"
     },
     "pay_settings": {
       "title": "Настройки оплаты",
@@ -651,13 +655,14 @@
       "order_expiry_hint": "Если чек не прислан за это время, заказ отменяется (минимум 5).",
       "receipt_reminder_minutes": "Напоминание о чеке (мин)",
       "receipt_reminder_hint": "Если чек ждёт дольше, админам придёт напоминание.",
-      "card_rotation": "Чередовать карты",
-      "card_rotation_hint": "Если выключено, всегда показывается основная карта.",
       "instructions": "Инструкция по оплате",
       "bitrefill_low_balance": "Bitrefill: порог низкого баланса (USD)",
       "bitrefill_low_balance_hint": "Если баланс ниже, супер-админы получат предупреждение.",
-      "usd_uzs_rate": "Курс USD (сум)",
-      "usd_uzs_hint": "Только для расчёта маржи. 0 — не показывать."
+      "card_strategy": "Выбор карты",
+      "card_strategy_hint": "Какая карта показывается клиенту.",
+      "strategy_primary": "Всегда основная",
+      "strategy_round_robin": "По очереди",
+      "strategy_least_loaded": "Наименее загруженная"
     },
     "bitrefill": {
       "key": "API-ключ",
@@ -684,7 +689,66 @@
       "cost": "Себестоимость",
       "our_price": "Наша цена",
       "margin": "Маржа",
-      "set_rate": "Укажите курс"
+      "set_rate": "Укажите курс в разделе «Цены»"
+    },
+    "pricing": {
+      "products": "Товары",
+      "last_sync": "Последняя синхронизация: {{date}}",
+      "sync_now": "Синхронизировать",
+      "sync_started": "Синхронизация запущена",
+      "f_all": "Все",
+      "f_own": "Своя себестоимость",
+      "f_unprofitable": "Убыточные",
+      "f_unavailable": "Недоступные",
+      "sort_name": "По названию",
+      "sort_price": "По цене",
+      "sort_profit": "По прибыли",
+      "sort_updated": "По обновлению",
+      "markup_selected": "Выбранным ({{count}})",
+      "markup_all": "Всем",
+      "bulk_done": "Применено: {{applied}}, заблокировано: {{blocked}}",
+      "own": "Свой",
+      "no_cost": "нет себестоимости",
+      "mode_manual": "Ручная цена",
+      "mode_markup": "Наценка %",
+      "src_product": "товар",
+      "src_category": "категория",
+      "src_default": "общая",
+      "unprofitable": "Убыточно",
+      "unavailable": "Временно недоступно",
+      "history": "История цен",
+      "cost": "Себестоимость",
+      "price": "Цена",
+      "markup": "Наценка, %",
+      "markup_hint": "Пусто — наценка категории или общая.",
+      "old_price": "Старая цена (зачёркнутая)",
+      "profit": "Прибыль",
+      "min_price": "Минимально допустимая цена: {{price}}",
+      "no_history": "Изменений пока нет",
+      "reason_admin": "админ",
+      "reason_rate": "курс",
+      "reason_sync": "Bitrefill",
+      "reason_bulk": "массово",
+      "reason_category": "категория",
+      "reason_settings": "настройки",
+      "rate_title": "Курс и правила",
+      "source_auto": "ЦБ (авто)",
+      "source_manual": "Вручную",
+      "refresh_now": "Обновить сейчас",
+      "fx_manual": "Вводить курс вручную",
+      "manual_rate": "1 USD = сум",
+      "buffer": "Запас курса, %",
+      "buffer_hint": "Защита от колебаний курса.",
+      "default_markup": "Общая наценка, %",
+      "rounding": "Округление (сум)",
+      "ending": "Красивое окончание",
+      "ending_hint": "Например 900 → …900. 0 — выкл.",
+      "min_profit_uzs": "Мин. прибыль, сум",
+      "min_profit_percent": "Мин. прибыль, %",
+      "sync_minutes": "Интервал синхронизации Bitrefill, мин",
+      "tolerance": "Допуск роста цены, %",
+      "tolerance_hint": "Если перед покупкой цена выросла больше — решает админ.",
+      "hide_unavailable": "Скрывать недоступные"
     }
   }
 }

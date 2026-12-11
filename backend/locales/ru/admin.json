@@ -53,7 +53,8 @@
       "not_linked": "товар не привязан к Bitrefill",
       "bitrefill_failed": "Bitrefill не выполнил заказ",
       "delivery_timeout": "Bitrefill долго не выдаёт",
-      "redemption_missing": "Bitrefill не вернул код — возьмите его в Bitrefill"
+      "redemption_missing": "Bitrefill не вернул код — возьмите его в Bitrefill",
+      "cost_increased": "цена Bitrefill выросла больше допустимого"
     },
     "retry_btn": "🔄 Повторить",
     "retry_force_btn": "Всё равно купить заново",
@@ -65,6 +66,37 @@
     "deliver_prompt": "Напишите, что получит клиент (логин/пароль, код или инструкцию):",
     "delivered_ok": "✅ {order_id} выдан.",
     "bitrefill_low_balance": "💰 <b>Мало средств в Bitrefill</b>: {balance} (порог {threshold}). Пополните баланс.",
-    "open_payments": "🧾 Платежи ({count})"
+    "open_payments": "🧾 Платежи ({count})",
+    "method_humo": "HUMO (авто)",
+    "buy_anyway_btn": "Купить по новой цене",
+    "humo_unmatched": "💳 <b>Неопознанный платёж</b>\n💵 <b>{amount}</b> → карта {card}\n🕒 {time}\nПричина: <b>{reason}</b>\nВероятный заказ: {suggested}",
+    "humo_reason": {
+      "currency": "валюта не сум",
+      "unknown_card": "карта не отслеживается",
+      "duplicate_payment": "заказ уже оплачен (повторный платёж)",
+      "late": "срок заказа истёк (поздний платёж)",
+      "wrong_amount": "сумма не совпала",
+      "no_order": "нет заказа с такой суммой"
+    },
+    "humo_attach_btn": "Привязать к {order_id}",
+    "humo_attach_other_btn": "К другому заказу…",
+    "humo_refunded_btn": "Возвращён",
+    "humo_ignore_btn": "Игнорировать",
+    "humo_attach_prompt": "Отправьте номер заказа (например, BOT-123):",
+    "humo_attach_cancelled": "Отменено.",
+    "humo_attached": "✅ Платёж привязан к {order_id} · {admin}",
+    "humo_done": {
+      "ignored": "🚫 Проигнорирован · {admin}",
+      "refunded": "↩️ Отмечен как возвращённый · {admin}",
+      "attached": "✅ Привязан · {admin}",
+      "matched": "✅ Привязан автоматически"
+    },
+    "humo_already": "Этот платёж уже обработан ({admin}).",
+    "humo_up": "🟢 <b>Автооплата HUMO работает</b> · {account}\nНовые заказы подтверждаются автоматически.",
+    "humo_down_fallback": "🔴 <b>Слушатель HUMO не работает</b>: {error}\nНовые заказы временно принимаются по чеку.",
+    "humo_down_blocked": "🔴 <b>Слушатель HUMO не работает</b>: {error}\nОплата по чеку отключена — новые заказы не принимаются!",
+    "unprofitable": "📉 <b>Убыточные цены</b> ({n}): ручная цена ниже себестоимости + минимальной прибыли.\n{products}",
+    "provider_gone": "⛔️ <b>Временно недоступно в Bitrefill</b>: {products}",
+    "provider_back": "✅ <b>Снова доступно в Bitrefill</b>: {products}"
   }
 }

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from html import escape
 from typing import Any
 
@@ -21,14 +21,23 @@ from aiogram.exceptions import (
 )
 from aiogram.types import BufferedInputFile, InlineKeyboardMarkup, Message
 
-from pro_service.bot.callbacks import Ful, Menu, Prod, Rcp, ReviewMod, Sub, Ticket
+from pro_service.bot.callbacks import Ful, Hum, Menu, Prod, Rcp, ReviewMod, Sub, Ticket
 from pro_service.bot.context import UIFactory
 from pro_service.bot.screens import orders as order_screens
 from pro_service.bot.ui import UI, Markup, Rows, kb, send
 from pro_service.core.logging import get_logger
-from pro_service.db.models import Order, Receipt, Review, Subscription, User
+from pro_service.db.models import (
+    HumoTransaction,
+    Order,
+    Product,
+    Receipt,
+    Review,
+    Subscription,
+    User,
+)
 from pro_service.delivery.base import Delivery
 from pro_service.domain.enums import AdminRole, DeliveryType, MediaType, ReceiptStatus
+from pro_service.humo.health import Health
 from pro_service.services.accounts import RegistrationResult
 from pro_service.services.checkout import PaymentOutcome, ReviewResult
 from pro_service.services.registry import Services
@@ -142,8 +151,12 @@ class Notifier:
                 product=escape(
                     f"{aui.pick(order.product_name)} · {aui.duration(order.product.duration_days)}"
                 ),
-                total=aui.money(order.total_tiyin),
-                method=aui.t("admin.method_card"),
+                total=aui.money(outcome.payment.amount_tiyin),
+                method=aui.t(
+                    "admin.method_humo"
+                    if outcome.payment.provider == "humo"
+                    else "admin.method_card"
+                ),
                 user=user_label(order.user),
                 stock=outcome.stock_left if outcome.stock_left is not None else "—",
             ), None
@@ -395,6 +408,14 @@ class Notifier:
                 rows.append(
                     [aui.btn(aui.t("admin.retry_btn"), Ful(id=order.id, a="rt"), style="primary")]
                 )
+            if reason == "cost_increased":
+                rows.append(
+                    [
+                        aui.btn(
+                            aui.t("admin.buy_anyway_btn"), Ful(id=order.id, a="rf"), style="danger"
+                        )
+                    ]
+                )
             rows.append(
                 [
                     aui.btn(
@@ -407,6 +428,80 @@ class Notifier:
                 ]
             )
             return text, kb(rows)
+
+        await self.to_admins(build, minimum=AdminRole.ADMIN)
+
+    # ------------------------------------------------------------------ HUMO and pricing
+
+    def unmatched_text(self, aui: UI, tx: HumoTransaction) -> str:
+        reason = tx.reason or "no_order"
+        return aui.t(
+            "admin.humo_unmatched",
+            amount=aui.money(tx.amount_tiyin),
+            card=f"•••• {tx.card_last4}",
+            time=aui.when(tx.performed_at or tx.created_at),
+            reason=aui.t(f"admin.humo_reason.{reason}")
+            if aui.tr.has(f"admin.humo_reason.{reason}", aui.lang)
+            else escape(reason),
+            suggested=f"BOT-{tx.suggested_order_id}" if tx.suggested_order_id else "—",
+        )
+
+    def unmatched_markup(self, aui: UI, tx: HumoTransaction) -> InlineKeyboardMarkup:
+        rows: Rows = []
+        if tx.suggested_order_id:
+            rows.append(
+                [
+                    aui.btn(
+                        aui.t("admin.humo_attach_btn", order_id=f"BOT-{tx.suggested_order_id}"),
+                        Hum(id=tx.id, a="at", o=tx.suggested_order_id),
+                        style="success",
+                    )
+                ]
+            )
+        rows.append([aui.btn(aui.t("admin.humo_attach_other_btn"), Hum(id=tx.id, a="ao"))])
+        rows.append(
+            [
+                aui.btn(aui.t("admin.humo_refunded_btn"), Hum(id=tx.id, a="rf")),
+                aui.btn(aui.t("admin.humo_ignore_btn"), Hum(id=tx.id, a="ig"), style="danger"),
+            ]
+        )
+        return kb(rows)
+
+    async def on_unmatched(self, tx: HumoTransaction) -> None:
+        """A transfer no order was waiting for: admins decide."""
+        await self.to_admins(
+            lambda a: (self.unmatched_text(a, tx), self.unmatched_markup(a, tx)),
+            minimum=AdminRole.ADMIN,
+        )
+
+    async def on_listener_state(self, up: bool, health: Health, *, fallback: bool) -> None:
+        def build(aui: UI) -> tuple[str, Markup]:
+            if up:
+                return aui.t("admin.humo_up", account=escape(health.account or "—")), None
+            key = "admin.humo_down_fallback" if fallback else "admin.humo_down_blocked"
+            return aui.t(key, error=escape(health.error or health.effective_state)), None
+
+        await self.to_admins(build, minimum=AdminRole.SUPER_ADMIN)
+
+    async def on_unprofitable(self, products: Sequence[Product]) -> None:
+        def build(aui: UI) -> tuple[str, Markup]:
+            names = "\n".join(
+                f"• {escape(aui.pick(p.name))} — {aui.money(p.price_tiyin)}" for p in products[:20]
+            )
+            return aui.t("admin.unprofitable", n=len(products), products=names), None
+
+        await self.to_admins(build, minimum=AdminRole.SUPER_ADMIN)
+
+    async def on_availability(self, gone: Sequence[Product], back: Sequence[Product]) -> None:
+        def build(aui: UI) -> tuple[str, Markup]:
+            parts: list[str] = []
+            if gone:
+                names = ", ".join(escape(aui.pick(p.name)) for p in gone[:20])
+                parts.append(aui.t("admin.provider_gone", products=names))
+            if back:
+                names = ", ".join(escape(aui.pick(p.name)) for p in back[:20])
+                parts.append(aui.t("admin.provider_back", products=names))
+            return "\n\n".join(parts), None
 
         await self.to_admins(build, minimum=AdminRole.ADMIN)
 

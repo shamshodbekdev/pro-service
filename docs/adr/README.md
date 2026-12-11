@@ -21,3 +21,4 @@ Each ADR is immutable once accepted; a change of mind is a new ADR that supersed
 | [0014](0014-webhook-behind-openlitespeed.md) | Telegram webhook behind OpenLiteSpeed | Accepted |
 | [0015](0015-manual-card-payments.md) | Manual card-transfer payments confirmed by an admin | Accepted |
 | [0016](0016-bitrefill-delivery.md) | Delivery types and Bitrefill purchases | Accepted |
+- [0017 Pricing engine](0017-pricing-engine.md)

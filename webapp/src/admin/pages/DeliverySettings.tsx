@@ -70,7 +70,6 @@ function BitrefillLink({
   const [country, setCountry] = useState("");
   const [submitted, setSubmitted] = useState<{ q: string; country: string } | null>(null);
   const [picked, setPicked] = useState<BitrefillProduct | null>(null);
-  const settings = useQuery({ queryKey: adminKeys.settings, queryFn: adminApi.settings });
   const results = useQuery({
     queryKey: ["admin", "bitrefill-search", submitted],
     queryFn: () =>
@@ -89,7 +88,8 @@ function BitrefillLink({
   });
   const current = picked ?? linked.data ?? null;
 
-  const rate = settings.data?.usd_uzs_rate ?? 0;
+  const rates = useQuery({ queryKey: adminKeys.pricing, queryFn: adminApi.pricing });
+  const rate = Number(rates.data?.rates.rates.USD ?? 0);
   const cost = Number(draft.bitrefill_cost ?? "");
   const costSom =
     rate > 0 && cost > 0 && (draft.bitrefill_currency ?? "USD").toUpperCase() === "USD"

@@ -239,7 +239,9 @@
     "bitrefill_unauthorized": "Wrong Bitrefill key.",
     "bitrefill_forbidden": "Bitrefill refused access.",
     "bitrefill_rate_limited": "Bitrefill rate limit — try again shortly.",
-    "bitrefill_no_api_key": "No Bitrefill key set."
+    "bitrefill_no_api_key": "No Bitrefill key set.",
+    "pricing_no_cost": "Cost unknown",
+    "pricing_no_rate": "No rate for this currency"
   },
   "theme": {
     "system": "System",
@@ -280,7 +282,8 @@
       "admins": "Admins",
       "audit": "Audit log",
       "shop": "Back to shop",
-      "payments": "Payments"
+      "payments": "Payments",
+      "pricing": "Pricing"
     },
     "roles": {
       "super_admin": "Super admin",
@@ -607,7 +610,8 @@
       "active": "Active",
       "disabled": "Disabled",
       "none": "No active card — customers cannot place orders!",
-      "delete_confirm": "Delete card {{card}}?"
+      "delete_confirm": "Delete card {{card}}?",
+      "label": "Label (optional)"
     },
     "pay_settings": {
       "title": "Payment settings",
@@ -615,13 +619,14 @@
       "order_expiry_hint": "Without a receipt in this time the order is cancelled (at least 5).",
       "receipt_reminder_minutes": "Receipt reminder (min)",
       "receipt_reminder_hint": "Admins get a reminder when a receipt waits longer.",
-      "card_rotation": "Rotate cards",
-      "card_rotation_hint": "When off, the primary card is always shown.",
       "instructions": "Payment instructions",
       "bitrefill_low_balance": "Bitrefill low balance threshold (USD)",
       "bitrefill_low_balance_hint": "Super admins are warned when the balance drops below.",
-      "usd_uzs_rate": "USD rate (so'm)",
-      "usd_uzs_hint": "Only for the margin estimate. 0 hides it."
+      "card_strategy": "Card selection",
+      "card_strategy_hint": "Which card the customer sees.",
+      "strategy_primary": "Always the primary card",
+      "strategy_round_robin": "Round robin",
+      "strategy_least_loaded": "Least loaded"
     },
     "bitrefill": {
       "key": "API key",
@@ -648,7 +653,66 @@
       "cost": "Cost",
       "our_price": "Our price",
       "margin": "Margin",
-      "set_rate": "Set the rate"
+      "set_rate": "Set the rate on the Pricing page"
+    },
+    "pricing": {
+      "products": "Products",
+      "last_sync": "Last sync: {{date}}",
+      "sync_now": "Sync now",
+      "sync_started": "Sync started",
+      "f_all": "All",
+      "f_own": "Own cost",
+      "f_unprofitable": "Unprofitable",
+      "f_unavailable": "Unavailable",
+      "sort_name": "By name",
+      "sort_price": "By price",
+      "sort_profit": "By profit",
+      "sort_updated": "By update",
+      "markup_selected": "Selected ({{count}})",
+      "markup_all": "All",
+      "bulk_done": "Applied: {{applied}}, blocked: {{blocked}}",
+      "own": "Own",
+      "no_cost": "no cost",
+      "mode_manual": "Manual price",
+      "mode_markup": "Markup %",
+      "src_product": "product",
+      "src_category": "category",
+      "src_default": "default",
+      "unprofitable": "Unprofitable",
+      "unavailable": "Temporarily unavailable",
+      "history": "Price history",
+      "cost": "Cost",
+      "price": "Price",
+      "markup": "Markup, %",
+      "markup_hint": "Empty — category or default markup.",
+      "old_price": "Old price (struck through)",
+      "profit": "Profit",
+      "min_price": "Lowest allowed price: {{price}}",
+      "no_history": "No changes yet",
+      "reason_admin": "admin",
+      "reason_rate": "rate",
+      "reason_sync": "Bitrefill",
+      "reason_bulk": "bulk",
+      "reason_category": "category",
+      "reason_settings": "settings",
+      "rate_title": "Exchange rate and rules",
+      "source_auto": "Central Bank (auto)",
+      "source_manual": "Manual",
+      "refresh_now": "Refresh now",
+      "fx_manual": "Enter the rate manually",
+      "manual_rate": "1 USD = so'm",
+      "buffer": "Rate buffer, %",
+      "buffer_hint": "Protects against rate swings.",
+      "default_markup": "Default markup, %",
+      "rounding": "Rounding (so'm)",
+      "ending": "Nice ending",
+      "ending_hint": "E.g. 900 → …900. 0 — off.",
+      "min_profit_uzs": "Minimum profit, so'm",
+      "min_profit_percent": "Minimum profit, %",
+      "sync_minutes": "Bitrefill sync interval, min",
+      "tolerance": "Price rise tolerance, %",
+      "tolerance_hint": "If the cost rose more before a purchase, an admin decides.",
+      "hide_unavailable": "Hide unavailable products"
     }
   }
 }

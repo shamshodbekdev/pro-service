@@ -44,6 +44,14 @@ class Rcp(CallbackData, prefix="rc"):
     n: int = 0
 
 
+class Hum(CallbackData, prefix="hm"):
+    """Admin action on an unmatched HUMO transfer (``id`` is the transfer id)."""
+
+    id: int
+    a: str  # at attach to order o | ao attach to another (asks) | rf refunded | ig ignore
+    o: int = 0
+
+
 class Ful(CallbackData, prefix="f"):
     """Admin action on a paid order that is not delivered (``id`` is the order id)."""
 

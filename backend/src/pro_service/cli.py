@@ -19,8 +19,10 @@ from pro_service.seed.seeder import seed
 log = get_logger(__name__)
 
 
-async def _with_container(fn: Callable[[Container], Awaitable[int]]) -> int:
-    container = Container.build(get_settings(), app_name="cli")
+async def _with_container[T](
+    fn: Callable[[Container], Awaitable[T]], *, app_name: str = "cli"
+) -> T:
+    container = Container.build(get_settings(), app_name=app_name)
     try:
         return await fn(container)
     finally:
@@ -199,6 +201,33 @@ async def cmd_bot_status() -> int:
     return 0 if info.url == expected else 1
 
 
+async def cmd_humo_listener(c: Container) -> int:
+    """Run the HUMO listener until SIGTERM (systemd unit pro-service-humo)."""
+    import logging
+
+    from pro_service.humo.listener import HumoListener, run_listener
+    from pro_service.services.registry import Services
+
+    setup_logging(c.settings.log_level, json=c.settings.use_json_logs)
+    logging.getLogger("telethon").setLevel(logging.WARNING)
+    services = Services.build(c)
+    listener = HumoListener(services.humo_accounts, services.humo, c.runtime, services.humo_board)
+    await run_listener(listener)
+    return 0
+
+
+async def humo_status_lines(c: Container) -> list[str]:
+    from pro_service.humo.health import HealthBoard
+
+    health = await HealthBoard(c.redis).read()
+    lines = [f"humo:         {health.effective_state}"]
+    if health.account:
+        lines.append(f"humo account: {health.account}")
+    if health.error:
+        lines.append(f"humo error:   {health.error}")
+    return lines
+
+
 def main(argv: list[str] | None = None) -> int:
     settings = get_settings()
     setup_logging(settings.log_level, json=False)
@@ -217,6 +246,7 @@ def main(argv: list[str] | None = None) -> int:
 
     sub.add_parser("backup", help="dump the database now (pg_dump, with rotation)")
     sub.add_parser("bot-status", help="show the webhook and menu button Telegram has on record")
+    sub.add_parser("humo-listener", help="run the HUMO payment listener (systemd service)")
     p_clean = sub.add_parser("cleanup-demo", help="remove Stage-1 demo orders and demo stock")
     p_clean.add_argument("--dry-run", action="store_true", help="only report what would go")
     p_emoji = sub.add_parser("emoji-check", help="verify custom emoji ids with Telegram")
@@ -236,7 +266,12 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "cleanup-demo":
         return asyncio.run(_with_container(lambda c: cmd_cleanup_demo(c, dry_run=args.dry_run)))
     if args.command == "bot-status":
-        return asyncio.run(cmd_bot_status())
+        code = asyncio.run(cmd_bot_status())
+        for line in asyncio.run(_with_container(humo_status_lines)):
+            print(line)
+        return code
+    if args.command == "humo-listener":
+        return asyncio.run(_with_container(cmd_humo_listener, app_name="humo"))
     if args.command == "emoji-check":
         return asyncio.run(_with_container(lambda c: cmd_emoji_check(c, send_to=args.send)))
     parser.print_help()

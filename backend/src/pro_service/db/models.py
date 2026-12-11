@@ -22,6 +22,7 @@ from sqlalchemy import (
     Index,
     Integer,
     LargeBinary,
+    Numeric,
     SmallInteger,
     String,
     Text,
@@ -40,11 +41,14 @@ from pro_service.domain.enums import (
     CardType,
     ContestStatus,
     DeliveryType,
+    HumoTxStatus,
     MediaType,
     MessageSender,
     OrderStatus,
+    PayFlow,
     PaymentMethod,
     PaymentStatus,
+    PriceMode,
     PromoKind,
     PurchaseStatus,
     ReceiptStatus,
@@ -128,6 +132,8 @@ class Category(TimestampMixin, Base):
     custom_emoji_id: Mapped[str | None] = mapped_column(String(32))
     position: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
+    # Markup for products of this category (overrides the global default; ADR-0017).
+    markup_percent: Mapped[float | None] = mapped_column(Numeric(7, 2, asdecimal=False))
 
     products: Mapped[list[Product]] = relationship(back_populates="category")
 
@@ -170,6 +176,22 @@ class Product(TimestampMixin, Base):
     bitrefill_name: Mapped[str | None] = mapped_column(String(160))
     bitrefill_cost: Mapped[str | None] = mapped_column(String(32))  # in the account currency
     bitrefill_currency: Mapped[str | None] = mapped_column(String(8))
+    bitrefill_packages: Mapped[list[Any]] = mapped_column(
+        JSONB, default=list, server_default="[]"
+    )  # last synced package list: [{"id", "value", "price"}]
+    # Pricing engine (ADR-0017)
+    price_mode: Mapped[PriceMode] = mapped_column(
+        str_enum(PriceMode), default=PriceMode.MANUAL, server_default="manual"
+    )
+    markup_percent: Mapped[float | None] = mapped_column(Numeric(7, 2, asdecimal=False))
+    # Cost for stock/manual products, typed by an admin ("USD" or "UZS").
+    cost_amount: Mapped[str | None] = mapped_column(String(32))
+    cost_currency: Mapped[str | None] = mapped_column(String(8))
+    provider_available: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
+    provider_synced_at: Mapped[datetime | None] = mapped_column()
+    provider_error: Mapped[str | None] = mapped_column(String(64))
+    price_updated_at: Mapped[datetime | None] = mapped_column()
+    unprofitable_since: Mapped[datetime | None] = mapped_column()
 
     category: Mapped[Category] = relationship(back_populates="products", lazy="joined")
 
@@ -265,6 +287,11 @@ class PromoRedemption(TimestampMixin, Base):
 
 # --------------------------------------------------------------------------- orders
 
+# Orders that may still receive their transfer (see uq_orders_auto_amount).
+AUTO_AMOUNT_OPEN = (
+    "auto_card_id IS NOT NULL AND status IN ('awaiting_payment', 'pending_review', 'rejected')"
+)
+
 
 class Order(TimestampMixin, Base):
     __tablename__ = "orders"
@@ -272,6 +299,14 @@ class Order(TimestampMixin, Base):
         Index("ix_orders_user_created", "user_id", "created_at"),
         Index("ix_orders_status_expires", "status", "expires_at"),
         CheckConstraint("total_tiyin >= 0", name="total_non_negative"),
+        # One open automatic order per (card, exact amount): the listener matches on it.
+        Index(
+            "uq_orders_auto_amount",
+            "auto_card_id",
+            "pay_tiyin",
+            unique=True,
+            postgresql_where=text(AUTO_AMOUNT_OPEN),
+        ),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
@@ -307,6 +342,19 @@ class Order(TimestampMixin, Base):
     reviewed_at: Mapped[datetime | None] = mapped_column()
     reject_reason: Mapped[str | None] = mapped_column(Text)
     attention_reason: Mapped[str | None] = mapped_column(String(48))
+    # Payment (ADR-0018): the exact amount to transfer (total + unique offset for HUMO auto)
+    # and, for automatic orders, the card it must arrive on. (auto_card_id, pay_tiyin) is
+    # unique among orders that can still be paid.
+    pay_flow: Mapped[PayFlow] = mapped_column(
+        str_enum(PayFlow), default=PayFlow.RECEIPT, server_default="receipt"
+    )
+    pay_tiyin: Mapped[int | None] = mapped_column(BigInteger)
+    auto_card_id: Mapped[int | None] = mapped_column(
+        ForeignKey("payment_cards.id", ondelete="SET NULL")
+    )
+    # Provider cost when the order was created (Bitrefill price check before buying).
+    cost_amount: Mapped[str | None] = mapped_column(String(32))
+    cost_currency: Mapped[str | None] = mapped_column(String(8))
 
     user: Mapped[User] = relationship(lazy="joined")
     product: Mapped[Product] = relationship(lazy="joined")
@@ -314,6 +362,11 @@ class Order(TimestampMixin, Base):
     @property
     def public_id(self) -> str:
         return f"BOT-{self.id}"
+
+    @property
+    def amount_due(self) -> int:
+        """What the customer must transfer, in tiyin."""
+        return self.pay_tiyin if self.pay_tiyin is not None else self.total_tiyin
 
 
 class PaymentCard(TimestampMixin, Base):
@@ -329,6 +382,13 @@ class PaymentCard(TimestampMixin, Base):
     is_primary: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
     last_used_at: Mapped[datetime | None] = mapped_column()
+    label: Mapped[str] = mapped_column(String(64), default="", server_default="")
+    # Watched by the HUMO listener: payments to it are confirmed automatically.
+    auto_enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+
+    @property
+    def last4(self) -> str:
+        return self.number[-4:]
 
     @property
     def masked(self) -> str:
@@ -582,6 +642,87 @@ class Broadcast(TimestampMixin, Base):
 
 
 # --------------------------------------------------------------------------- settings / misc
+
+
+class PriceChange(Base):
+    """Price history of a product: cost, rate and selling price after each change."""
+
+    __tablename__ = "price_changes"
+    __table_args__ = (Index("ix_price_changes_product", "product_id", "created_at"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    product_id: Mapped[int] = mapped_column(ForeignKey("products.id", ondelete="CASCADE"))
+    reason: Mapped[str] = mapped_column(String(32))  # sync | rate | admin | bulk | link
+    admin_id: Mapped[int | None] = mapped_column(BigInteger)
+    cost: Mapped[str | None] = mapped_column(String(32))
+    cost_currency: Mapped[str | None] = mapped_column(String(8))
+    rate: Mapped[str | None] = mapped_column(String(32))
+    cost_tiyin: Mapped[int | None] = mapped_column(BigInteger)
+    old_price_tiyin: Mapped[int | None] = mapped_column(BigInteger)
+    price_tiyin: Mapped[int] = mapped_column(BigInteger)
+    mode: Mapped[str] = mapped_column(String(16))
+    markup_percent: Mapped[float | None] = mapped_column(Numeric(7, 2, asdecimal=False))
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class ExchangeRate(Base):
+    """Official Central Bank of Uzbekistan rates: so'm for one unit of ``currency``."""
+
+    __tablename__ = "exchange_rates"
+
+    currency: Mapped[str] = mapped_column(String(8), primary_key=True)
+    rate: Mapped[str] = mapped_column(String(32))  # decimal string, per 1 unit
+    rate_date: Mapped[str] = mapped_column(String(16))  # as published, e.g. 11.12.2026
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class HumoAccount(TimestampMixin, Base):
+    """The Telegram account that receives @HUMOcardbot notifications (one row)."""
+
+    __tablename__ = "humo_accounts"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    api_id: Mapped[int] = mapped_column(Integer)
+    api_hash_enc: Mapped[bytes] = mapped_column(LargeBinary)
+    phone_masked: Mapped[str] = mapped_column(String(32))
+    session_enc: Mapped[bytes | None] = mapped_column(LargeBinary)  # Telethon StringSession
+    tg_user_id: Mapped[int | None] = mapped_column(BigInteger)
+    account_name: Mapped[str] = mapped_column(String(128), default="", server_default="")
+    connected_at: Mapped[datetime | None] = mapped_column()
+    connected_by: Mapped[int | None] = mapped_column(BigInteger)
+
+
+class HumoTransaction(TimestampMixin, Base):
+    """An incoming transfer reported by @HUMOcardbot (ADR-0018).
+
+    ``dedup_key`` (account + Telegram message id) is unique, so one notification is
+    stored once and can pay at most one order.
+    """
+
+    __tablename__ = "humo_transactions"
+    __table_args__ = (Index("ix_humo_tx_status_created", "status", "created_at"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    dedup_key: Mapped[str] = mapped_column(String(64), unique=True)
+    message_id: Mapped[int | None] = mapped_column(BigInteger)
+    amount_tiyin: Mapped[int] = mapped_column(BigInteger)
+    currency: Mapped[str] = mapped_column(String(8))
+    card_last4: Mapped[str] = mapped_column(String(4), index=True)
+    card_id: Mapped[int | None] = mapped_column(ForeignKey("payment_cards.id", ondelete="SET NULL"))
+    description: Mapped[str | None] = mapped_column(String(128))
+    performed_at: Mapped[datetime | None] = mapped_column()  # UTC
+    raw_enc: Mapped[bytes | None] = mapped_column(LargeBinary)  # full text (has the balance)
+    status: Mapped[HumoTxStatus] = mapped_column(
+        str_enum(HumoTxStatus), default=HumoTxStatus.NEW, index=True
+    )
+    reason: Mapped[str | None] = mapped_column(String(32))  # why unmatched
+    order_id: Mapped[int | None] = mapped_column(
+        ForeignKey("orders.id", ondelete="SET NULL"), index=True
+    )
+    suggested_order_id: Mapped[int | None] = mapped_column(BigInteger)
+    handled_by: Mapped[int | None] = mapped_column(BigInteger)
+    handled_at: Mapped[datetime | None] = mapped_column()
+    note: Mapped[str | None] = mapped_column(String(255))
 
 
 class Setting(TimestampMixin, Base):

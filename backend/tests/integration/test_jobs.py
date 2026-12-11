@@ -128,6 +128,10 @@ async def test_job_messages(harness: Harness) -> None:  # noqa: F811
     assert set(jobs) == {
         "expire_orders",
         "remind_receipts",
+        "refresh_rates",
+        "sync_bitrefill",
+        "match_humo",
+        "watch_humo",
         "poll_bitrefill",
         "recover_bitrefill",
         "check_bitrefill_balance",

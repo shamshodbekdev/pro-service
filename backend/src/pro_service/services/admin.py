@@ -32,6 +32,7 @@ from pro_service.db.models import (
     EmojiEntry,
     Order,
     Payment,
+    PriceChange,
     Product,
     PromoCode,
     Receipt,
@@ -47,7 +48,9 @@ from pro_service.domain.enums import (
     BroadcastAudience,
     BroadcastStatus,
     DeliveryType,
+    HumoTxStatus,
     OrderStatus,
+    PriceMode,
     PromoKind,
     ReceiptStatus,
     ReviewStatus,
@@ -180,6 +183,10 @@ class ProductChanges:
         if self.clear_old_price and product.old_price_tiyin is not None:
             product.old_price_tiyin = None
             changed["old_price_tiyin"] = None
+        if "price_tiyin" in changed:
+            # A price typed in the product editor is a manual price (pricing engine).
+            product.price_mode = PriceMode.MANUAL
+            product.unprofitable_since = None
         if self.custom_emoji_id is not None:
             value = self.custom_emoji_id.strip() or None
             if product.custom_emoji_id != value:
@@ -507,11 +514,21 @@ class AdminService:
                     .where(SupportTicket.status == TicketStatus.OPEN)
                 )
             ).scalar_one()
+            unmatched = await uow.humo_tx.count(HumoTxStatus.UNMATCHED)
+            unprofitable = (
+                await s.execute(
+                    select(func.count())
+                    .select_from(Product)
+                    .where(Product.unprofitable_since.is_not(None), Product.is_active.is_(True))
+                )
+            ).scalar_one()
         return {
             "pending_review": int(row[0]),
             "needs_attention": int(row[1]),
             "manual_delivery": int(row[2]),
             "open_tickets": int(tickets),
+            "humo_unmatched": int(unmatched),
+            "unprofitable": int(unprofitable),
         }
 
     async def order_extras(self, order_id: int) -> tuple[list[Receipt], BitrefillPurchase | None]:
@@ -603,7 +620,20 @@ class AdminService:
                 and await uow.categories.get(changes.category_id) is None
             ):
                 raise ValidationError()
+            old_price = product.price_tiyin
             changed = changes.apply(product)
+            if "price_tiyin" in changed:
+                product.price_updated_at = utcnow()
+                uow.price_changes.add(
+                    PriceChange(
+                        product_id=product.id,
+                        reason="admin",
+                        admin_id=admin_id,
+                        old_price_tiyin=old_price,
+                        price_tiyin=product.price_tiyin,
+                        mode=PriceMode.MANUAL.value,
+                    )
+                )
             if changed:
                 uow.audit.record(admin_id, "product.update", "product", product.id, changed)
                 await uow.commit()
