@@ -20,7 +20,7 @@
     "framer-motion": "^12.43.0",
     "i18next": "^25.10.10",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1",
+    "react-dom": "^19.3.1",
     "react-i18next": "^15.7.4"
   },
   "devDependencies": {
@@ -31,7 +31,7 @@
     "@testing-library/react": "^16.3.3",
     "@types/node": "^20.19.43",
     "@types/react": "^18.3.32",
-    "@types/react-dom": "^18.3.7",
+    "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "eslint": "^10.16.0",
     "eslint-plugin-react-hooks": "^7.1.1",
